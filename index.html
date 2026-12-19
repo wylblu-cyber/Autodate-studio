@@ -1,0 +1,3023 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoDate Studio — ระบบใส่วันที่อัตโนมัติ (เวลาไทย)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-obsidian: #0E120F;
+      --accent-mint: #5EF7A6;
+      --accent-amber: #FF9C43;
+      --accent-orange: #FD5B22;
+      --text-white: #FFFFFF;
+      --glass-bg: rgba(255, 255, 255, 0.045);
+      --glass-bg-hover: rgba(255, 255, 255, 0.08);
+      --glass-border: rgba(255, 255, 255, 0.13);
+      --glass-border-strong: rgba(255, 255, 255, 0.24);
+      --font-ui: "Inter", "IBM Plex Sans Thai", "Noto Sans Thai", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-obsidian);
+      color: var(--text-white);
+      font-family: var(--font-ui);
+      overflow-x: auto;
+    }
+
+    /* Custom circular checkbox */
+    .slot-checkbox {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .slot-checkbox:hover {
+      border-color: rgba(94, 247, 166, 0.75);
+    }
+    .slot-checkbox:checked {
+      background-color: var(--accent-mint);
+      border-color: var(--accent-mint);
+    }
+    .slot-checkbox:checked::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: contain;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2309120D' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.2 8.5 6.4 11.6 12.8 4.6'/%3E%3C/svg%3E");
+    }
+
+    /* Reference aesthetic: subtle grid + emerald top-right spotlight beam */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(ellipse 95% 85% at 50% 35%, black 40%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 95% 85% at 50% 35%, black 40%, transparent 100%);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      top: -18%;
+      right: -10%;
+      width: 68vw;
+      height: 68vh;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 55% 40% at 72% 28%, rgba(94, 247, 166, 0.30) 0%, rgba(94, 247, 166, 0.08) 42%, transparent 72%),
+        conic-gradient(from 215deg at 88% 4%, transparent 0deg, rgba(94, 247, 166, 0.16) 24deg, transparent 52deg);
+      filter: blur(36px);
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Translucent pill glass surface from reference */
+    .glass-pill {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.03) 100%);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .glass-panel {
+      background: rgba(16, 21, 18, 0.72);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-primary-white {
+      background: #FFFFFF;
+      color: #0E120F;
+      font-weight: 600;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .btn-primary-white:hover {
+      background: #F1F5F2;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(255, 255, 255, 0.16);
+    }
+    .btn-primary-white:active {
+      transform: scale(0.97);
+    }
+
+    .btn-mint {
+      background: var(--accent-mint);
+      color: #09120D;
+      font-weight: 700;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease;
+    }
+    .btn-mint:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 26px rgba(94, 247, 166, 0.32);
+    }
+    .btn-mint:active {
+      transform: scale(0.97);
+    }
+
+    .btn-outline-pill {
+      background: rgba(255, 255, 255, 0.04);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+    }
+    .btn-outline-pill:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .btn-outline-pill:active {
+      transform: scale(0.97);
+    }
+
+    .btn-countdown-armed {
+      background: rgba(255, 156, 67, 0.15);
+      border-color: rgba(255, 156, 67, 0.65);
+      color: #FFBE82;
+      box-shadow: 0 0 24px rgba(255, 156, 67, 0.22);
+    }
+
+    .tab-track {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 4px;
+      border-radius: 9999px;
+      background: rgba(0, 0, 0, 0.36);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .tab-slider-thumb {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      width: calc((100% - 8px) / 3);
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.08) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      pointer-events: none;
+      transform: translate3d(0%, 0, 0);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .tab-btn {
+      position: relative;
+      z-index: 1;
+      color: rgba(255, 255, 255, 0.6);
+      background: transparent;
+      border: 1px solid transparent;
+      transition: color 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tab-btn:hover {
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .tab-btn.active {
+      color: #FFFFFF;
+    }
+
+    /* Custom sleek scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* Sleek range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent-mint);
+      border: 2px solid #0E120F;
+      cursor: pointer;
+      box-shadow: 0 0 0 2px rgba(94, 247, 166, 0.25);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent-mint);
+      border: 2px solid #0E120F;
+      cursor: pointer;
+    }
+
+    .slot-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      transition: all 0.18s ease;
+    }
+    .slot-card:hover {
+      background: rgba(255, 255, 255, 0.065);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    .slot-card.active {
+      background: rgba(94, 247, 166, 0.09);
+      border-color: rgba(94, 247, 166, 0.65);
+      box-shadow: 0 0 0 1px rgba(94, 247, 166, 0.25);
+    }
+
+    .canvas-stage {
+      background-image:
+        linear-gradient(45deg, rgba(255, 255, 255, 0.025) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255, 255, 255, 0.025) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.025) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.025) 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .pulse-dot {
+      animation: pulseDot 1.6s ease-in-out infinite;
+    }
+
+    .toast-enter {
+      animation: toastSlide 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(14px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .hero-gradient-text {
+      background: linear-gradient(90deg, #FFFFFF 0%, #D9FDE9 52%, #5EF7A6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* =====================================================================
+     * PROFESSIONAL ACTION EFFECTS & SMOOTH MICRO-INTERACTIONS
+     * ===================================================================== */
+    :root {
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Tactile click press + subtle ripple host */
+    .fx-press {
+      position: relative;
+      overflow: hidden;
+      transition:
+        transform 0.22s var(--ease-spring),
+        background-color 0.22s ease,
+        border-color 0.22s ease,
+        box-shadow 0.26s var(--ease-spring),
+        color 0.18s ease,
+        filter 0.18s ease;
+    }
+    .fx-press:active {
+      transform: scale(0.955) !important;
+      transition-duration: 0.08s;
+    }
+
+    .fx-ripple {
+      position: absolute;
+      border-radius: 9999px;
+      transform: scale(0);
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 70%);
+      pointer-events: none;
+      animation: fxRippleAnim 0.52s var(--ease-snappy) forwards;
+    }
+    .btn-mint .fx-ripple {
+      background: radial-gradient(circle, rgba(9, 18, 13, 0.24) 0%, rgba(9, 18, 13, 0) 70%);
+    }
+    @keyframes fxRippleAnim {
+      to { transform: scale(2.8); opacity: 0; }
+    }
+
+    /* Slot card silky spring selection */
+    .slot-card {
+      transition:
+        transform 0.38s cubic-bezier(0.34, 1.38, 0.64, 1),
+        background-color 0.28s ease,
+        border-color 0.28s ease,
+        box-shadow 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .slot-card:hover {
+      transform: translate3d(0, -1px, 0);
+    }
+    .slot-card:active {
+      transform: scale(0.985);
+      transition-duration: 0.09s;
+    }
+    .slot-card.active {
+      transform: translate3d(0, 0, 0) scale(1.0);
+    }
+    .slot-card.dragging {
+      opacity: 0.45;
+      transform: scale(0.97);
+    }
+    .slot-card.drag-over {
+      border-color: #FF9C43 !important;
+      box-shadow: 0 0 0 2px rgba(255, 156, 67, 0.35);
+      background: rgba(255, 156, 67, 0.1) !important;
+    }
+    .btn-lock-active {
+      background: rgba(255, 156, 67, 0.18) !important;
+      border-color: rgba(255, 156, 67, 0.65) !important;
+      color: #FFBE82 !important;
+    }
+    .btn-safezone-active {
+      background: rgba(94, 247, 166, 0.16) !important;
+      border-color: rgba(94, 247, 166, 0.6) !important;
+      color: #5EF7A6 !important;
+    }
+
+    /* Circular checkbox: only pop the specific checkbox the user clicked */
+    .slot-checkbox.pop-once {
+      animation: checkPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes checkPop {
+      0% { transform: scale(0.78); }
+      55% { transform: scale(1.14); }
+      100% { transform: scale(1); }
+    }
+
+    /* Swatch active ring + smooth pop */
+    .swatch-btn {
+      transition: transform 0.22s var(--ease-spring), box-shadow 0.22s ease, border-color 0.2s ease;
+    }
+    .swatch-btn.active {
+      transform: scale(1.12);
+      border-color: #FFFFFF;
+      box-shadow: 0 0 0 2.5px rgba(94, 247, 166, 0.65), 0 6px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Smooth tab panel entrance */
+    .tab-panel-anim {
+      animation: tabReveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes tabReveal {
+      from { opacity: 0; transform: translateY(10px) scale(0.994); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Smooth toggle-revealed control groups */
+    #shadowControls, #strokeControls, #bgPillControls, #jpgQualityWrap {
+      transition: opacity 0.24s ease, transform 0.24s var(--ease-spring);
+    }
+
+    /* Custom Animated Glass Dropdown */
+    .custom-select-wrap {
+      position: relative;
+      width: 100%;
+    }
+    .custom-select-native {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .custom-select-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 0.75rem;
+      background: rgba(19, 25, 21, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 0.48rem 0.75rem;
+      font-size: 0.75rem;
+      color: #FFFFFF;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.24s var(--ease-spring), transform 0.15s var(--ease-spring);
+    }
+    .custom-select-trigger:hover {
+      background: rgba(27, 36, 30, 0.96);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .custom-select-wrap.open .custom-select-trigger {
+      border-color: var(--accent-mint);
+      box-shadow: 0 0 0 3px rgba(94, 247, 166, 0.16);
+      background: rgba(24, 33, 27, 0.98);
+    }
+    .custom-select-chevron {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      color: rgba(255, 255, 255, 0.6);
+      transition: transform 0.26s var(--ease-spring), color 0.2s ease;
+    }
+    .custom-select-wrap.open .custom-select-chevron {
+      transform: rotate(180deg);
+      color: var(--accent-mint);
+    }
+    .custom-select-menu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 60;
+      border-radius: 0.9rem;
+      background: rgba(16, 22, 18, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      padding: 5px;
+      max-height: 230px;
+      overflow-y: auto;
+      transform-origin: top center;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-6px) scale(0.97);
+      transition:
+        opacity 0.2s var(--ease-snappy),
+        transform 0.26s var(--ease-spring),
+        visibility 0.2s ease;
+    }
+    .custom-select-wrap.open .custom-select-menu {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+    }
+    .custom-select-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 0.55rem;
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.84);
+      cursor: pointer;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s var(--ease-spring);
+    }
+    .custom-select-option:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+      transform: translateX(2px);
+    }
+    .custom-select-option.selected {
+      background: rgba(94, 247, 166, 0.14);
+      color: var(--accent-mint);
+      font-weight: 600;
+    }
+    .custom-select-option .check-ico {
+      opacity: 0;
+      transform: scale(0.6);
+      transition: opacity 0.16s ease, transform 0.22s var(--ease-spring);
+    }
+    .custom-select-option.selected .check-ico {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell min-h-screen flex flex-col px-5 py-3 gap-3 w-[1440px] min-w-[1440px] mx-auto">
+
+    <!-- Top Floating Pill Navigation Bar (inspired by Cliply reference) -->
+    <header class="glass-pill rounded-full px-5 py-2.5 flex flex-nowrap items-center justify-between gap-3 sticky top-3 z-30">
+      <!-- Brand + Live Thailand Clock -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-full bg-[#5EF7A6]/15 border border-[#5EF7A6]/40 flex items-center justify-center shrink-0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5EF7A6" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="4" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <path d="m9 16 2 2 4-4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate hero-gradient-text">AutoDate Studio</h1>
+            <span id="testModeBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FD5B22]/20 text-[#FF9C43] border border-[#FD5B22]/40">โหมดจำลอง +1 วัน</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px] text-white/65 tabular-nums">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#5EF7A6] pulse-dot inline-block"></span>
+            <span id="thClockText">เวลาไทย --:--:--</span>
+            <span class="hidden sm:inline text-white/35">·</span>
+            <span id="thDateText" class="hidden sm:inline text-white/80">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TWO PRIMARY CORE BUTTONS requested by user -->
+      <div class="flex items-center gap-2 flex-nowrap justify-center shrink-0">
+        <button id="btnProcessAll" type="button" class="btn-mint rounded-full px-5 py-2 text-sm flex items-center gap-2 cursor-pointer whitespace-nowrap justify-center">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          <span>Update All</span>
+        </button>
+
+        <button id="btnCountdownArm" type="button" class="btn-outline-pill rounded-full px-5 py-2 text-sm flex items-center gap-2 cursor-pointer whitespace-nowrap justify-center" title="คลิกเพื่อเปิด/ปิดโหมดรอดาวน์โหลดอัตโนมัติทันทีหลัง 00:00 น.">
+          <span id="countdownDot" class="w-2 h-2 rounded-full bg-[#FF9C43] inline-block"></span>
+          <span class="tabular-nums font-semibold" id="countdownText">--:--:--</span>
+          <span id="countdownStateLabel" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/75 inline">รอดาวน์โหลด 00:00</span>
+        </button>
+      </div>
+
+      <!-- Quick Download ZIP CTA -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnHeaderDownloadZip" type="button" class="btn-primary-white rounded-full px-3.5 sm:px-4 py-2 text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>ZIP</span>
+          <span id="selectedCountBadge" class="text-[11px] bg-[#0E120F] text-[#5EF7A6] px-1.5 py-0.2 rounded-full font-bold tabular-nums">10/10</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Zone Workspace -->
+    <main class="grid grid-cols-12 gap-3 flex-1 min-h-0">
+
+      <!-- LEFT PANEL: 10 Artwork Slots (Grouped 1-4+5, 6-9+10) -->
+      <aside class="col-span-3 glass-panel rounded-3xl p-3.5 flex flex-col gap-3 h-[820px]">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-white">ภาพทั้งหมด (10 หน้า)</h2>
+            <p class="text-[11px] text-white/50">คลิกเพื่อแก้ · ลากการ์ดสลับลำดับ 1–10 ได้</p>
+          </div>
+          <label class="btn-outline-pill rounded-full px-3 py-1.5 text-[11px] font-medium cursor-pointer flex items-center gap-1.5 shrink-0">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#5EF7A6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>อัปโหลดหลายรูป</span>
+            <input id="bulkImageInput" type="file" accept="image/*" multiple class="hidden" />
+          </label>
+        </div>
+
+        <!-- Quick Selection Chips -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-select-preset="all" class="preset-chip text-[11px] px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/18 text-white border border-white/15 cursor-pointer transition">ทั้งหมด</button>
+          <button type="button" data-select-preset="today" class="preset-chip text-[11px] px-2.5 py-1 rounded-full bg-[#5EF7A6]/12 hover:bg-[#5EF7A6]/22 text-[#5EF7A6] border border-[#5EF7A6]/30 cursor-pointer transition">เฉพาะวันนี้ (8)</button>
+          <button type="button" data-select-preset="tomorrow" class="preset-chip text-[11px] px-2.5 py-1 rounded-full bg-[#FF9C43]/12 hover:bg-[#FF9C43]/22 text-[#FF9C43] border border-[#FF9C43]/30 cursor-pointer transition">พรุ่งนี้ (2)</button>
+          <button type="button" data-select-preset="none" class="preset-chip text-[11px] px-2.5 py-1 rounded-full bg-transparent hover:bg-white/10 text-white/60 border border-white/10 cursor-pointer transition">ล้างเลือก</button>
+        </div>
+
+        <!-- Scrollable 10 Slot List -->
+        <div id="slotListContainer" class="flex-1 overflow-y-auto overflow-x-hidden pl-1 pr-3 py-0.5 flex flex-col gap-3">
+          <!-- Rendered dynamically by JS -->
+        </div>
+
+        <!-- Save Status Footer -->
+        <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-white/50">
+          <span id="persistenceStatus" class="flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#5EF7A6]"></span>
+            บันทึกอัตโนมัติในเบราว์เซอร์
+          </span>
+          <span id="uploadedCountText" class="tabular-nums">0/10 รูป</span>
+        </div>
+      </aside>
+
+      <!-- CENTER PANEL: Canva-like Interactive Canvas Stage -->
+      <section class="col-span-6 glass-panel rounded-3xl p-4 flex flex-col gap-3 h-[820px]">
+        <!-- Stage Top Info Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="activeSlotBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white/10 border border-white/15">ภาพที่ 1</span>
+            <span id="activeDateRoleBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#5EF7A6]/15 text-[#5EF7A6] border border-[#5EF7A6]/35">วัน ณ ปัจจุบัน</span>
+            <span id="activeResolvedDate" class="text-xs text-white/75 truncate">--</span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="btnSafeZone" type="button" class="btn-outline-pill rounded-full px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap" title="สลับเส้นกรอบเช็กระยะปลอดภัย (1:1 / 4:5 / 9:16)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3" />
+              </svg>
+              <span id="safeZoneLabel">กรอบ: ปิด</span>
+            </button>
+            <button id="btnLockPos" type="button" class="btn-outline-pill rounded-full px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap" title="ล็อคตำแหน่ง X/Y ของหน้านี้กันเผลอลากขยับ">
+              <svg id="lockIconSvg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+              </svg>
+              <span id="lockPosLabel">ปลดล็อค</span>
+            </button>
+            <label class="btn-outline-pill rounded-full px-3 py-1.5 text-xs font-medium cursor-pointer flex items-center gap-1.5">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <circle cx="9" cy="9" r="2" />
+                <path d="m21 15-5-5L5 21" />
+              </svg>
+              <span>เปลี่ยนรูปหน้านี้</span>
+              <input id="singleImageInput" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="btnRemoveImage" type="button" class="btn-outline-pill rounded-full p-1.5 text-white/65 hover:text-[#FD5B22] hover:border-[#FD5B22]/50 cursor-pointer" title="ลบรูปภาพหน้านี้ (กลับไปใช้เทมเพลต)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18" />
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Canvas Dropzone Area -->
+        <div id="canvasDropZone" class="canvas-stage relative flex-1 min-h-[380px] sm:min-h-[460px] rounded-2xl border border-white/10 overflow-hidden flex items-center justify-center p-3 select-none">
+          <canvas id="editorCanvas" class="max-w-full max-h-[60vh] w-auto h-auto rounded-xl shadow-2xl cursor-grab active:cursor-grabbing touch-none"></canvas>
+
+          <!-- Drag & drop upload overlay hint -->
+          <div id="dropOverlay" class="hidden absolute inset-0 bg-[#0E120F]/85 backdrop-blur-sm border-2 border-dashed border-[#5EF7A6] rounded-2xl flex flex-col items-center justify-center gap-2 z-20 pointer-events-none">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#5EF7A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <p class="text-sm font-semibold text-[#5EF7A6]">วางรูปภาพที่นี่เพื่อใส่ลงในระบบ</p>
+          </div>
+        </div>
+
+        <!-- Bottom Canvas Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex items-center gap-1.5 flex-nowrap">
+            <button id="btnUndo" type="button" class="btn-outline-pill rounded-full p-1.5 text-white/75 disabled:opacity-30 disabled:pointer-events-none cursor-pointer" title="ย้อนกลับ (Ctrl+Z)" disabled>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7v6h6" />
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+              </svg>
+            </button>
+            <button id="btnRedo" type="button" class="btn-outline-pill rounded-full p-1.5 text-white/75 disabled:opacity-30 disabled:pointer-events-none cursor-pointer" title="ทำซ้ำ (Ctrl+Shift+Z)" disabled>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 7v6h-6" />
+                <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
+              </svg>
+            </button>
+            <span class="w-px h-4 bg-white/15 mx-0.5"></span>
+            <button id="btnCenterX" type="button" class="btn-outline-pill rounded-full px-3 py-1.5 text-[11px] font-medium cursor-pointer" title="จัดกึ่งกลางแนวนอน">กึ่งกลางแนวนอน</button>
+            <button id="btnCenterY" type="button" class="btn-outline-pill rounded-full px-3 py-1.5 text-[11px] font-medium cursor-pointer" title="จัดกึ่งกลางแนวตั้ง">กึ่งกลางแนวตั้ง</button>
+            <button id="btnApplyLayoutAll" type="button" class="rounded-full px-3 py-1.5 text-[11px] font-semibold bg-[#5EF7A6]/15 hover:bg-[#5EF7A6]/25 text-[#5EF7A6] border border-[#5EF7A6]/35 cursor-pointer transition" title="คัดลอกตำแหน่ง ฟอนต์ ขนาด และสี จากหน้านี้ไปใช้กับทั้ง 10 ภาพ">
+              คัดลอกตำแหน่ง &amp; สไตล์ไปทุกหน้า
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-white/55 tabular-nums">
+            <span id="coordReadout">X: 50% · Y: 50%</span>
+            <span class="hidden sm:inline text-white/25">|</span>
+            <button id="btnDownloadCurrent" type="button" class="text-[#5EF7A6] hover:underline font-medium cursor-pointer">ดาวน์โหลดหน้านี้</button>
+          </div>
+        </div>
+        <p class="text-[11px] text-white/40 text-center sm:text-left">ลากข้อความวันที่บนภาพเพื่อจัดตำแหน่งได้เลย (รองรับปุ่มลูกศร ◄ ▲ ▼ ► และกด Shift เพื่อขยับทีละ 5%)</p>
+      </section>
+
+      <!-- RIGHT PANEL: Inspector Tabs (Typography / Date & Auto / Export) -->
+      <aside class="col-span-3 glass-panel rounded-3xl p-3.5 flex flex-col gap-3 h-[820px] overflow-y-auto">
+        <!-- Tab Switcher with Smooth Gliding Pill -->
+        <div id="inspectorTabTrack" class="tab-track">
+          <span id="tabSliderThumb" class="tab-slider-thumb" aria-hidden="true"></span>
+          <button type="button" data-tab="style" data-tab-index="0" class="tab-btn active rounded-full py-1.5 text-[11px] font-semibold cursor-pointer">ฟอนต์ &amp; สี</button>
+          <button type="button" data-tab="date" data-tab-index="1" class="tab-btn rounded-full py-1.5 text-[11px] font-semibold cursor-pointer">วันที่ &amp; เวลา</button>
+          <button type="button" data-tab="export" data-tab-index="2" class="tab-btn rounded-full py-1.5 text-[11px] font-semibold cursor-pointer">ส่งออก ZIP</button>
+        </div>
+
+        <!-- TAB 1: TYPOGRAPHY & FONT UPLOAD -->
+        <div id="tab-style" class="flex flex-col gap-3.5">
+          <!-- Custom Font Upload Box -->
+          <div class="rounded-2xl p-3 bg-white/[0.035] border border-white/10 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-white">ฟอนต์สำหรับ Art Work</span>
+              <label class="text-[11px] font-semibold text-[#5EF7A6] hover:underline cursor-pointer flex items-center gap-1">
+                <span>+ อัปโหลดฟอนต์</span>
+                <input id="fontUploadInput" type="file" accept=".ttf,.otf,.woff,.woff2" class="hidden" />
+              </label>
+            </div>
+            <select id="fontFamilySelect" class="w-full rounded-xl bg-[#131915] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5EF7A6]">
+              <option value="IBM Plex Sans Thai">IBM Plex Sans Thai (แนะนำ)</option>
+              <option value="Noto Sans Thai">Noto Sans Thai</option>
+              <option value="Prompt">Prompt</option>
+              <option value="Inter">Inter (Modern Grotesque)</option>
+            </select>
+            <div id="customFontsList" class="flex flex-wrap gap-1.5 empty:hidden"></div>
+            <p class="text-[10px] text-white/45">รองรับไฟล์ .TTF, .OTF, .WOFF, .WOFF2 (บันทึกถาวรในเครื่อง)</p>
+          </div>
+
+          <!-- Size & Weight -->
+          <div class="rounded-2xl p-3 bg-white/[0.035] border border-white/10 flex flex-col gap-3">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-white/75">ขนาดตัวอักษร</span>
+                <span id="fontSizeVal" class="font-semibold text-[#5EF7A6] tabular-nums">72 px</span>
+              </div>
+              <input id="fontSizeSlider" type="range" min="16" max="240" value="72" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-white/60 mb-1">น้ำหนักฟอนต์</label>
+                <select id="fontWeightSelect" class="w-full rounded-xl bg-[#131915] border border-white/15 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#5EF7A6]">
+                  <option value="400">Regular (400)</option>
+                  <option value="500">Medium (500)</option>
+                  <option value="600">Semibold (600)</option>
+                  <option value="700" selected>Bold (700)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-white/60 mb-1">จัดแนวนอน</label>
+                <div class="grid grid-cols-3 gap-1 bg-black/30 p-0.5 rounded-xl border border-white/10">
+                  <button type="button" data-align="left" class="align-btn py-1 rounded-lg text-[11px] cursor-pointer text-white/60 hover:text-white">ซ้าย</button>
+                  <button type="button" data-align="center" class="align-btn py-1 rounded-lg text-[11px] cursor-pointer bg-white/15 text-white font-semibold">กลาง</button>
+                  <button type="button" data-align="right" class="align-btn py-1 rounded-lg text-[11px] cursor-pointer text-white/60 hover:text-white">ขวา</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-white/75">ระยะห่างตัวอักษร</span>
+                <span id="letterSpacingVal" class="font-semibold text-white/80 tabular-nums">0 px</span>
+              </div>
+              <input id="letterSpacingSlider" type="range" min="-6" max="24" value="0" />
+            </div>
+          </div>
+
+          <!-- Color Palette (From Reference!) -->
+          <div class="rounded-2xl p-3 bg-white/[0.035] border border-white/10 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-white">สีข้อความ</span>
+              <input id="textColorPicker" type="color" value="#FFFFFF" class="w-7 h-7 rounded-full cursor-pointer bg-transparent border-0 p-0" />
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" data-color="#FFFFFF" class="swatch-btn w-7 h-7 rounded-full bg-[#FFFFFF] border-2 border-white/40 cursor-pointer hover:scale-110 transition" title="#FFFFFF"></button>
+              <button type="button" data-color="#5EF7A6" class="swatch-btn w-7 h-7 rounded-full bg-[#5EF7A6] border-2 border-white/20 cursor-pointer hover:scale-110 transition" title="#5EF7A6"></button>
+              <button type="button" data-color="#FF9C43" class="swatch-btn w-7 h-7 rounded-full bg-[#FF9C43] border-2 border-white/20 cursor-pointer hover:scale-110 transition" title="#FF9C43"></button>
+              <button type="button" data-color="#FD5B22" class="swatch-btn w-7 h-7 rounded-full bg-[#FD5B22] border-2 border-white/20 cursor-pointer hover:scale-110 transition" title="#FD5B22"></button>
+              <button type="button" data-color="#0E120F" class="swatch-btn w-7 h-7 rounded-full bg-[#0E120F] border-2 border-white/40 cursor-pointer hover:scale-110 transition" title="#0E120F"></button>
+            </div>
+          </div>
+
+          <!-- Shadow & Stroke Effects -->
+          <div class="rounded-2xl p-3 bg-white/[0.035] border border-white/10 flex flex-col gap-2.5">
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-xs text-white/85">เงาตัวอักษร (Shadow)</span>
+              <input id="shadowToggle" type="checkbox" checked class="accent-[#5EF7A6] w-4 h-4 cursor-pointer" />
+            </label>
+            <div id="shadowControls" class="flex items-center gap-2">
+              <span class="text-[11px] text-white/50 shrink-0">ความฟุ้ง</span>
+              <input id="shadowBlurSlider" type="range" min="0" max="40" value="14" />
+              <input id="shadowColorPicker" type="color" value="#000000" class="w-6 h-6 rounded-full cursor-pointer bg-transparent border-0 p-0 shrink-0" />
+            </div>
+
+            <div class="border-t border-white/10 pt-2.5">
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-xs text-white/85">เส้นขอบตัวอักษร (Stroke)</span>
+                <input id="strokeToggle" type="checkbox" class="accent-[#5EF7A6] w-4 h-4 cursor-pointer" />
+              </label>
+              <div id="strokeControls" class="flex items-center gap-2 mt-2 opacity-50 pointer-events-none">
+                <span class="text-[11px] text-white/50 shrink-0">ความหนา</span>
+                <input id="strokeWidthSlider" type="range" min="1" max="20" value="4" />
+                <input id="strokeColorPicker" type="color" value="#0E120F" class="w-6 h-6 rounded-full cursor-pointer bg-transparent border-0 p-0 shrink-0" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Background Pill behind Text (optional readability helper) -->
+          <div class="rounded-2xl p-3 bg-white/[0.035] border border-white/10 flex flex-col gap-2">
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-xs text-white/85">แถบพื้นหลังแคปซูล</span>
+              <input id="bgPillToggle" type="checkbox" class="accent-[#5EF7A6] w-4 h-4 cursor-pointer" />
+            </label>
+            <div id="bgPillControls" class="flex items-center gap-2 opacity-50 pointer-events-none">
+              <span class="text-[11px] text-white/50 shrink-0">ความทึบ</span>
+              <input id="bgPillOpacitySlider" type="range" min="10" max="100" value="65" />
+              <input id="bgPillColorPicker" type="color" value="#0E120F" class="w-6 h-6 rounded-full cursor-pointer bg-transparent border-0 p-0 shrink-0" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: DATE FORMAT & MIDNIGHT AUTOMATION -->
+        <div id="tab-date" class="hidden flex flex-col gap-3.5">
+          <div class="rounded-2xl p-3 bg-white/[0.035] border border-white/10 flex flex-col gap-2.5">
+            <label class="block text-xs font-semibold text-white">รูปแบบการแสดงวันที่</label>
+            <select id="dateFormatSelect" class="w-full rounded-xl bg-[#131915] border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-[#5EF7A6]">
+              <option value="DD MMM_TH YYYY_TH">19 ธ.ค. 2569 (ไทยย่อ พ.ศ.)</option>
+              <option value="DD MMMM_TH YYYY_TH">19 ธันวาคม 2569 (ไทยเต็ม พ.ศ.)</option>
+              <option value="DD/MM/YYYY_TH">19/12/2569 (ตัวเลข พ.ศ.)</option>
+              <option value="DD/MM/YY_TH">19/12/69 (ย่อ พ.ศ.)</option>
+              <option value="DD/MM/YYYY">19/12/2026 (ตัวเลข ค.ศ.)</option>
+              <option value="DD.MM.YYYY">19.12.2026 (จุด ค.ศ.)</option>
+              <option value="DD MMM_EN YYYY">19 DEC 2026 (อังกฤษ)</option>
+              <option value="DAY_TH DD MMM_TH">ส. 19 ธ.ค. (วัน + วันที่)</option>
+              <option value="D">19 (เฉพาะเลขวัน)</option>
+              <option value="custom">กำหนดเอง (Custom)</option>
+            </select>
+
+            <div id="customPatternWrap" class="hidden flex flex-col gap-1">
+              <input id="customDatePattern" type="text" value="{DD} {MMM_TH} {YYYY_TH}" placeholder="{DD} {MMM_TH} {YYYY_TH}" class="w-full rounded-xl bg-[#131915] border border-white/15 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#5EF7A6]" />
+              <span class="text-[10px] text-white/45 leading-relaxed">โทเคน: {D} {DD} {M} {MM} {MMM_TH} {MMMM_TH} {MMM_EN} {YYYY} {YYYY_TH} {YY_TH} {DAY_TH}</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label class="block text-[11px] text-white/60 mb-1">คำนำหน้า</label>
+                <input id="prefixInput" type="text" placeholder="เช่น วันที่ " class="w-full rounded-xl bg-[#131915] border border-white/15 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#5EF7A6]" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-white/60 mb-1">คำต่อท้าย</label>
+                <input id="suffixInput" type="text" placeholder="เช่น (อัปเดต)" class="w-full rounded-xl bg-[#131915] border border-white/15 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#5EF7A6]" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Slot Rule Override -->
+          <div class="rounded-2xl p-3 bg-white/[0.035] border border-white/10 flex flex-col gap-2">
+            <span class="text-xs font-semibold text-white">กฎวันที่ของหน้าปัจจุบัน</span>
+            <p class="text-[11px] text-white/55">ค่าเริ่มต้น: 1–4 และ 6–9 เป็นวันนี้ · 5 และ 10 เป็นพรุ่งนี้</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btnRuleToday" class="rounded-xl py-2 text-xs font-semibold border border-[#5EF7A6]/40 bg-[#5EF7A6]/12 text-[#5EF7A6] cursor-pointer">วันนี้ (Today)</button>
+              <button type="button" id="btnRuleTomorrow" class="rounded-xl py-2 text-xs font-semibold border border-[#FF9C43]/40 bg-[#FF9C43]/12 text-[#FF9C43] cursor-pointer">พรุ่งนี้ (+1 วัน)</button>
+            </div>
+            <button type="button" id="btnResetAllRules" class="text-[11px] text-white/50 hover:text-white underline text-left mt-1 cursor-pointer">รีเซ็ตเป็นกฎมาตรฐาน (1-4,6-9 วันนี้ / 5,10 พรุ่งนี้)</button>
+          </div>
+
+          <!-- Midnight Auto-Check & Simulator -->
+          <div class="rounded-2xl p-3 bg-[#FF9C43]/[0.07] border border-[#FF9C43]/25 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[#FFBE82]">การทำงานหลังเที่ยงคืน (00:00 น.)</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-[#FF9C43]/20 text-[#FFBE82]">Asia/Bangkok</span>
+            </div>
+            <p class="text-[11px] text-white/70 leading-relaxed">
+              เมื่อเวลาจริงของไทยข้ามสู่ 00:00 น. ระบบจะเปลี่ยนวันที่ทั้ง 10 ภาพให้อัตโนมัติ และหากกดเปิดปุ่ม <strong class="text-white">เค้าน์ดาวน์</strong> ไว้ ระบบจะแพ็กไฟล์ ZIP ดาวน์โหลดให้ทันที
+            </p>
+            <button id="btnSimulateMidnight" type="button" class="btn-outline-pill rounded-full py-2 px-3 text-xs font-semibold cursor-pointer flex items-center justify-center gap-1.5">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9C43" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+              <span id="simulateBtnLabel">ทดสอบจำลองวันหลังเที่ยงคืน (+1 วัน)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: EXPORT & ZIP DOWNLOAD -->
+        <div id="tab-export" class="hidden flex flex-col gap-3.5">
+          <div class="rounded-2xl p-3 bg-white/[0.035] border border-white/10 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-white">สรุปหน้าที่จะดาวน์โหลด</span>
+              <span id="exportSelectedSummary" class="text-xs font-bold text-[#5EF7A6] tabular-nums">10 หน้า</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-white/60 mb-1">ชนิดไฟล์</label>
+                <select id="exportFormatSelect" class="w-full rounded-xl bg-[#131915] border border-white/15 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#5EF7A6]">
+                  <option value="image/png" selected>PNG (คมชัดสูงสุด)</option>
+                  <option value="image/jpeg">JPG (ไฟล์เล็ก)</option>
+                </select>
+              </div>
+              <div id="jpgQualityWrap" class="opacity-40 pointer-events-none">
+                <label class="block text-[11px] text-white/60 mb-1">คุณภาพ JPG (<span id="jpgQualityVal">92</span>%)</label>
+                <input id="jpgQualitySlider" type="range" min="60" max="100" value="92" class="mt-2" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-white/60 mb-1">ชื่อไฟล์ ZIP</label>
+              <input id="zipNamePrefix" type="text" value="AutoDate_Artwork" class="w-full rounded-xl bg-[#131915] border border-white/15 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#5EF7A6]" />
+            </div>
+
+            <button id="btnExportZip" type="button" class="btn-mint rounded-full py-2.5 px-4 text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>ดาวน์โหลดที่เลือกเป็น ZIP</span>
+            </button>
+
+            <button id="btnExportIndividual" type="button" class="btn-outline-pill rounded-full py-2 px-4 text-xs font-medium cursor-pointer">
+              ดาวน์โหลดแยกทีละไฟล์ (ตามหน้าที่เลือก)
+            </button>
+
+            <div id="exportProgressWrap" class="hidden flex flex-col gap-1.5 pt-1">
+              <div class="flex justify-between text-[11px] text-white/75">
+                <span id="exportProgressLabel">กำลังสร้างไฟล์...</span>
+                <span id="exportProgressPct" class="tabular-nums">0%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div id="exportProgressBar" class="h-full bg-[#5EF7A6] transition-all duration-150" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Backup & Restore JSON + Reset Storage -->
+          <div class="rounded-2xl p-3 bg-white/[0.03] border border-white/10 flex flex-col gap-2.5">
+            <span class="text-xs font-semibold text-white/90">สำรอง / นำเข้าการตั้งค่า (JSON)</span>
+            <p class="text-[11px] text-white/45 leading-relaxed">เก็บตำแหน่ง Text ฟอนต์ สไตล์ และกฎวันที่ทั้ง 10 หน้าไว้ใช้ข้ามเครื่องหรือกันแคชหาย</p>
+            <label class="flex items-center gap-2 text-[11px] text-white/75 cursor-pointer select-none">
+              <input id="backupIncludeMedia" type="checkbox" checked class="slot-checkbox" style="width:15px;height:15px;" />
+              <span>รวมรูปภาพและฟอนต์ลงในไฟล์สำรองด้วย</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnExportJson" type="button" class="btn-outline-pill rounded-full py-1.5 px-3 text-[11px] font-semibold cursor-pointer">Export JSON</button>
+              <label class="btn-outline-pill rounded-full py-1.5 px-3 text-[11px] font-semibold cursor-pointer text-center">
+                Import JSON
+                <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+            </div>
+            <div class="border-t border-white/10 pt-2">
+              <button id="btnOpenResetModal" type="button" class="text-[11px] text-[#FD5B22] hover:underline font-medium text-left cursor-pointer">ล้างรูปภาพและการตั้งค่าทั้งหมด</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- In-page Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs pointer-events-none"></div>
+
+  <!-- In-page Confirmation Modal (No native confirm/alert) -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl p-5 max-w-sm w-full border border-white/20 flex flex-col gap-3">
+      <h3 class="text-base font-bold text-white">ล้างข้อมูลทั้งหมดใช่ไหม?</h3>
+      <p class="text-xs text-white/70 leading-relaxed">รูปภาพทั้ง 10 หน้า ตำแหน่งข้อความที่จัดวาง และฟอนต์ที่อัปโหลดไว้ในเบราว์เซอร์จะถูกลบออกทั้งหมด</p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btnCancelReset" type="button" class="btn-outline-pill rounded-full px-4 py-1.5 text-xs font-medium cursor-pointer">ยกเลิก</button>
+        <button id="btnConfirmReset" type="button" class="rounded-full px-4 py-1.5 text-xs font-bold bg-[#FD5B22] hover:brightness-110 text-white cursor-pointer">ยืนยันล้างข้อมูล</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+       * CONSTANTS & THAILAND DATE HELPERS (Asia/Bangkok, UTC+7)
+       * ===================================================================== */
+      const SLOT_COUNT = 10;
+      const TH_TIMEZONE = "Asia/Bangkok";
+      const TH_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+      const TH_MONTHS_FULL = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+      const EN_MONTHS_SHORT = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+      const TH_DAYS_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+
+      // Default offset rule: 1-4 Today, 5 Tomorrow, 6-9 Today, 10 Tomorrow
+      const DEFAULT_OFFSET_BY_INDEX = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+      const DB_NAME = "AutoDateStudioDB";
+      const DB_VERSION = 1;
+      const STORE_NAME = "studioState";
+
+      function getBangkokNowParts() {
+        const now = new Date();
+        const fmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: TH_TIMEZONE,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        });
+        const parts = fmt.formatToParts(now);
+        const map = {};
+        for (const p of parts) {
+          if (p.type !== "literal") map[p.type] = parseInt(p.value, 10);
+        }
+        if (map.hour === 24) map.hour = 0;
+        return map;
+      }
+
+      function getBangkokDateKey(dayOffset = 0) {
+        const p = getBangkokNowParts();
+        const utc = Date.UTC(p.year, p.month - 1, p.day + dayOffset);
+        const d = new Date(utc);
+        return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+      }
+
+      function formatThaiDateByOffset(dayOffset, pattern, prefix = "", suffix = "") {
+        const p = getBangkokNowParts();
+        const utc = Date.UTC(p.year, p.month - 1, p.day + dayOffset + (state.simulateNextDay ? 1 : 0));
+        const d = new Date(utc);
+
+        const dayNum = d.getUTCDate();
+        const monthIdx = d.getUTCMonth();
+        const yearAD = d.getUTCFullYear();
+        const yearBE = yearAD + 543;
+        const dow = d.getUTCDay();
+
+        const tokens = {
+          "{DD}": String(dayNum).padStart(2, "0"),
+          "{D}": String(dayNum),
+          "{MM}": String(monthIdx + 1).padStart(2, "0"),
+          "{M}": String(monthIdx + 1),
+          "{MMM_TH}": TH_MONTHS_SHORT[monthIdx],
+          "{MMMM_TH}": TH_MONTHS_FULL[monthIdx],
+          "{MMM_EN}": EN_MONTHS_SHORT[monthIdx],
+          "{YYYY}": String(yearAD),
+          "{YYYY_TH}": String(yearBE),
+          "{YY_TH}": String(yearBE).slice(-2),
+          "{DAY_TH}": TH_DAYS_SHORT[dow]
+        };
+
+        let result = pattern;
+        if (pattern === "DD MMM_TH YYYY_TH") result = "{DD} {MMM_TH} {YYYY_TH}";
+        else if (pattern === "DD MMMM_TH YYYY_TH") result = "{DD} {MMMM_TH} {YYYY_TH}";
+        else if (pattern === "DD/MM/YYYY_TH") result = "{DD}/{MM}/{YYYY_TH}";
+        else if (pattern === "DD/MM/YY_TH") result = "{DD}/{MM}/{YY_TH}";
+        else if (pattern === "DD/MM/YYYY") result = "{DD}/{MM}/{YYYY}";
+        else if (pattern === "DD.MM.YYYY") result = "{DD}.{MM}.{YYYY}";
+        else if (pattern === "DD MMM_EN YYYY") result = "{DD} {MMM_EN} {YYYY}";
+        else if (pattern === "DAY_TH DD MMM_TH") result = "{DAY_TH} {DD} {MMM_TH}";
+        else if (pattern === "D") result = "{D}";
+        else if (pattern === "custom") result = state.customPattern || "{DD} {MMM_TH} {YYYY_TH}";
+
+        // Replace longest tokens first
+        const keys = Object.keys(tokens).sort((a, b) => b.length - a.length);
+        for (const k of keys) {
+          result = result.split(k).join(tokens[k]);
+        }
+        return `${prefix}${result}${suffix}`;
+      }
+
+      function getCountdownToMidnightBangkok() {
+        const p = getBangkokNowParts();
+        const elapsed = p.hour * 3600 + p.minute * 60 + p.second;
+        const remaining = Math.max(0, 86400 - elapsed);
+        const h = Math.floor(remaining / 3600);
+        const m = Math.floor((remaining % 3600) / 60);
+        const s = remaining % 60;
+        return {
+          remaining,
+          text: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`,
+          clockText: `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}:${String(p.second).padStart(2, "0")}`,
+          dateKey: `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`
+        };
+      }
+
+      /* =====================================================================
+       * STATE & DEFAULT FACTORY
+       * ===================================================================== */
+      function createDefaultSlot(index) {
+        return {
+          id: index + 1,
+          dayOffset: DEFAULT_OFFSET_BY_INDEX[index], // 0=Today, 1=Tomorrow
+          selected: true,
+          locked: false,
+          imageDataUrl: null,
+          imageName: "",
+          naturalWidth: 1080,
+          naturalHeight: 1080,
+          x: 0.5, // normalized 0..1
+          y: 0.72,
+          fontFamily: "IBM Plex Sans Thai",
+          fontSize: 82, // relative to 1080px base width
+          fontWeight: "700",
+          letterSpacing: 0,
+          align: "center",
+          color: DEFAULT_OFFSET_BY_INDEX[index] === 1 ? "#FF9C43" : "#FFFFFF",
+          shadowEnabled: true,
+          shadowBlur: 14,
+          shadowColor: "#000000",
+          strokeEnabled: false,
+          strokeWidth: 4,
+          strokeColor: "#0E120F",
+          bgPillEnabled: false,
+          bgPillColor: "#0E120F",
+          bgPillOpacity: 65
+        };
+      }
+
+      const state = {
+        activeIndex: 0,
+        slots: Array.from({ length: SLOT_COUNT }, (_, i) => createDefaultSlot(i)),
+        dateFormat: "DD MMM_TH YYYY_TH",
+        customPattern: "{DD} {MMM_TH} {YYYY_TH}",
+        prefix: "",
+        suffix: "",
+        exportFormat: "image/png",
+        jpgQuality: 0.92,
+        zipNamePrefix: "AutoDate_Artwork",
+        customFonts: [], // [{ name, dataUrl }]
+        countdownArmed: false,
+        simulateNextDay: false,
+        safeZoneMode: "off", // off | 1:1 | 4:5 | 9:16
+        lastObservedDateKey: getBangkokDateKey(0)
+      };
+
+      const imageCache = new Map(); // slotId -> HTMLImageElement
+      let dragState = {
+        active: false,
+        offsetX: 0,
+        offsetY: 0,
+        snapX: false,
+        snapY: false
+      };
+      let lastTextBBox = { x: 0, y: 0, w: 200, h: 80 };
+      let saveTimer = null;
+      let clockWorker = null;
+      let fallbackClockTimer = null;
+
+      // Lightweight Undo/Redo history (metadata only, excludes heavy base64 images)
+      const HISTORY_LIMIT = 40;
+      const historyStack = [];
+      let historyIndex = -1;
+
+      function captureHistorySnapshot() {
+        return JSON.stringify({
+          dateFormat: state.dateFormat,
+          customPattern: state.customPattern,
+          prefix: state.prefix,
+          suffix: state.suffix,
+          slots: state.slots.map((s) => ({
+            id: s.id,
+            dayOffset: s.dayOffset,
+            selected: s.selected,
+            locked: !!s.locked,
+            x: s.x,
+            y: s.y,
+            fontFamily: s.fontFamily,
+            fontSize: s.fontSize,
+            fontWeight: s.fontWeight,
+            letterSpacing: s.letterSpacing,
+            align: s.align,
+            color: s.color,
+            shadowEnabled: s.shadowEnabled,
+            shadowBlur: s.shadowBlur,
+            shadowColor: s.shadowColor,
+            strokeEnabled: s.strokeEnabled,
+            strokeWidth: s.strokeWidth,
+            strokeColor: s.strokeColor,
+            bgPillEnabled: s.bgPillEnabled,
+            bgPillColor: s.bgPillColor,
+            bgPillOpacity: s.bgPillOpacity
+          }))
+        });
+      }
+
+      function updateUndoRedoButtons() {
+        const undoBtn = document.getElementById("btnUndo");
+        const redoBtn = document.getElementById("btnRedo");
+        if (undoBtn) undoBtn.disabled = historyIndex <= 0;
+        if (redoBtn) redoBtn.disabled = historyIndex >= historyStack.length - 1;
+      }
+
+      function pushHistory() {
+        const snap = captureHistorySnapshot();
+        if (historyIndex >= 0 && historyStack[historyIndex] === snap) return;
+        historyStack.splice(historyIndex + 1);
+        historyStack.push(snap);
+        if (historyStack.length > HISTORY_LIMIT) {
+          historyStack.shift();
+        } else {
+          historyIndex += 1;
+        }
+        updateUndoRedoButtons();
+      }
+
+      function applyHistorySnapshot(snapStr) {
+        try {
+          const data = JSON.parse(snapStr);
+          state.dateFormat = data.dateFormat;
+          state.customPattern = data.customPattern;
+          state.prefix = data.prefix;
+          state.suffix = data.suffix;
+          if (Array.isArray(data.slots)) {
+            data.slots.forEach((meta, i) => {
+              if (state.slots[i]) {
+                Object.assign(state.slots[i], meta);
+              }
+            });
+          }
+          renderAll();
+          scheduleSave();
+          updateUndoRedoButtons();
+        } catch (err) {
+          console.error("History apply error:", err);
+        }
+      }
+
+      function performUndo() {
+        if (historyIndex <= 0) return;
+        historyIndex -= 1;
+        applyHistorySnapshot(historyStack[historyIndex]);
+        showToast("ย้อนกลับเรียบร้อย (Undo)", "info");
+      }
+
+      function performRedo() {
+        if (historyIndex >= historyStack.length - 1) return;
+        historyIndex += 1;
+        applyHistorySnapshot(historyStack[historyIndex]);
+        showToast("ทำซ้ำเรียบร้อย (Redo)", "info");
+      }
+
+      /* =====================================================================
+       * INDEXEDDB PERSISTENCE (Safe with fallback)
+       * ===================================================================== */
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          if (!("indexedDB" in window)) return reject(new Error("IndexedDB unavailable"));
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveToDB() {
+        try {
+          const db = await openDB();
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          const store = tx.objectStore(STORE_NAME);
+          const payload = {
+            slots: state.slots,
+            dateFormat: state.dateFormat,
+            customPattern: state.customPattern,
+            prefix: state.prefix,
+            suffix: state.suffix,
+            exportFormat: state.exportFormat,
+            jpgQuality: state.jpgQuality,
+            zipNamePrefix: state.zipNamePrefix,
+            customFonts: state.customFonts,
+            activeIndex: state.activeIndex
+          };
+          store.put(payload, "workspace");
+          tx.oncomplete = () => {
+            const el = document.getElementById("persistenceStatus");
+            if (el) {
+              el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#5EF7A6]"></span> บันทึกแล้วอัตโนมัติ`;
+            }
+          };
+        } catch (err) {
+          console.warn("IndexedDB save skipped:", err);
+        }
+      }
+
+      function scheduleSave() {
+        const el = document.getElementById("persistenceStatus");
+        if (el) {
+          el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#FF9C43]"></span> กำลังบันทึก...`;
+        }
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveToDB, 260);
+      }
+
+      async function loadFromDB() {
+        try {
+          const db = await openDB();
+          return await new Promise((resolve) => {
+            const tx = db.transaction(STORE_NAME, "readonly");
+            const req = tx.objectStore(STORE_NAME).get("workspace");
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          });
+        } catch (err) {
+          console.warn("IndexedDB load skipped:", err);
+          return null;
+        }
+      }
+
+      async function clearDB() {
+        try {
+          const db = await openDB();
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).delete("workspace");
+        } catch (err) {
+          console.warn("IndexedDB clear skipped:", err);
+        }
+      }
+
+      /* =====================================================================
+       * FONT LOADING (Custom TTF/OTF/WOFF/WOFF2)
+       * ===================================================================== */
+      async function registerCustomFont(name, dataUrl) {
+        try {
+          const font = new FontFace(name, `url(${dataUrl})`);
+          const loaded = await font.load();
+          document.fonts.add(loaded);
+          return true;
+        } catch (err) {
+          console.error("Font load error:", err);
+          return false;
+        }
+      }
+
+      function renderFontOptions() {
+        const sel = document.getElementById("fontFamilySelect");
+        const listEl = document.getElementById("customFontsList");
+        const builtins = [
+          { value: "IBM Plex Sans Thai", label: "IBM Plex Sans Thai (แนะนำ)" },
+          { value: "Noto Sans Thai", label: "Noto Sans Thai" },
+          { value: "Prompt", label: "Prompt" },
+          { value: "Inter", label: "Inter (Modern Grotesque)" }
+        ];
+        sel.innerHTML = "";
+        for (const b of builtins) {
+          const opt = document.createElement("option");
+          opt.value = b.value;
+          opt.textContent = b.label;
+          sel.appendChild(opt);
+        }
+        listEl.innerHTML = "";
+        for (const cf of state.customFonts) {
+          const opt = document.createElement("option");
+          opt.value = cf.name;
+          opt.textContent = `${cf.name} (ฟอนต์ที่อัปโหลด)`;
+          sel.appendChild(opt);
+
+          const chip = document.createElement("span");
+          chip.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#5EF7A6]/12 border border-[#5EF7A6]/30 text-[10px] text-[#5EF7A6]";
+          chip.innerHTML = `<span>${escapeHtml(cf.name)}</span><button type="button" class="hover:text-white cursor-pointer" data-remove-font="${escapeHtml(cf.name)}" title="ลบฟอนต์">&times;</button>`;
+          listEl.appendChild(chip);
+        }
+
+        const slot = state.slots[state.activeIndex];
+        sel.value = slot.fontFamily;
+        rebuildCustomSelect(sel);
+
+        listEl.querySelectorAll("[data-remove-font]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const name = btn.getAttribute("data-remove-font");
+            state.customFonts = state.customFonts.filter((f) => f.name !== name);
+            state.slots.forEach((s) => {
+              if (s.fontFamily === name) s.fontFamily = "IBM Plex Sans Thai";
+            });
+            renderFontOptions();
+            renderAll();
+            scheduleSave();
+            showToast(`ลบฟอนต์ "${name}" แล้ว`, "info");
+          });
+        });
+      }
+
+      /* =====================================================================
+       * IMAGE LOADING & TEMPLATE PLACEHOLDER RENDERING
+       * ===================================================================== */
+      function loadImageToCache(slot) {
+        return new Promise((resolve) => {
+          if (!slot.imageDataUrl) {
+            imageCache.delete(slot.id);
+            return resolve(null);
+          }
+          const cached = imageCache.get(slot.id);
+          if (cached && cached.src === slot.imageDataUrl && cached.complete) {
+            return resolve(cached);
+          }
+          const img = new Image();
+          img.onload = () => {
+            slot.naturalWidth = img.naturalWidth || 1080;
+            slot.naturalHeight = img.naturalHeight || 1080;
+            imageCache.set(slot.id, img);
+            resolve(img);
+          };
+          img.onerror = () => {
+            imageCache.delete(slot.id);
+            resolve(null);
+          };
+          img.src = slot.imageDataUrl;
+        });
+      }
+
+      function drawTemplateBackground(ctx, w, h, slot) {
+        const isTomorrow = slot.dayOffset === 1;
+        // Obsidian deep gradient matching reference
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#121814");
+        grad.addColorStop(0.55, "#0E120F");
+        grad.addColorStop(1, isTomorrow ? "#1E160E" : "#0F1D16");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Ambient glow
+        const glow = ctx.createRadialGradient(w * 0.85, h * 0.14, 10, w * 0.85, h * 0.14, w * 0.65);
+        glow.addColorStop(0, isTomorrow ? "rgba(255, 156, 67, 0.28)" : "rgba(94, 247, 166, 0.26)");
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle grid
+        ctx.strokeStyle = "rgba(255,255,255,0.045)";
+        ctx.lineWidth = Math.max(1, w * 0.0012);
+        const step = Math.round(w / 10);
+        for (let x = step; x < w; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = step; y < h; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // Top badge
+        const pad = w * 0.075;
+        ctx.fillStyle = isTomorrow ? "rgba(255, 156, 67, 0.18)" : "rgba(94, 247, 166, 0.16)";
+        const bw = w * 0.36;
+        const bh = h * 0.068;
+        roundRectPath(ctx, pad, pad, bw, bh, bh / 2);
+        ctx.fill();
+        ctx.strokeStyle = isTomorrow ? "rgba(255, 156, 67, 0.55)" : "rgba(94, 247, 166, 0.5)";
+        ctx.lineWidth = Math.max(1.5, w * 0.002);
+        ctx.stroke();
+
+        ctx.fillStyle = isTomorrow ? "#FFBE82" : "#5EF7A6";
+        ctx.font = `600 ${Math.round(w * 0.028)}px "IBM Plex Sans Thai", "Inter", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(isTomorrow ? `ภาพที่ ${slot.id} · วันถัดไป` : `ภาพที่ ${slot.id} · วันปัจจุบัน`, pad + bw / 2, pad + bh / 2 + 1);
+
+        // Center art hint
+        ctx.fillStyle = "rgba(255,255,255,0.12)";
+        ctx.font = `700 ${Math.round(w * 0.18)}px "Inter", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(slot.id).padStart(2, "0"), w * 0.5, h * 0.42);
+
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        ctx.font = `500 ${Math.round(w * 0.03)}px "IBM Plex Sans Thai", "Inter", sans-serif`;
+        ctx.fillText("อัปโหลดรูป Art Work ของคุณเพื่อแทนที่พื้นหลังนี้", w * 0.5, h * 0.54);
+      }
+
+      function roundRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function drawSlotOnCanvas(canvas, slot, options = {}) {
+        const { showGuides = false } = options;
+        const w = slot.naturalWidth || 1080;
+        const h = slot.naturalHeight || 1080;
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, w, h);
+
+        const img = imageCache.get(slot.id);
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, 0, 0, w, h);
+        } else {
+          drawTemplateBackground(ctx, w, h, slot);
+        }
+
+        // Compute scale relative to 1080px reference width so text looks identical across resolutions
+        const scale = w / 1080;
+        const dateText = formatThaiDateByOffset(slot.dayOffset, state.dateFormat, state.prefix, state.suffix);
+        const fontSize = Math.max(12, slot.fontSize * scale);
+        const letterSpacing = slot.letterSpacing * scale;
+
+        ctx.save();
+        ctx.font = `${slot.fontWeight} ${fontSize}px "${slot.fontFamily}", "IBM Plex Sans Thai", "Inter", sans-serif`;
+        ctx.textAlign = slot.align;
+        ctx.textBaseline = "middle";
+        if ("letterSpacing" in ctx) {
+          ctx.letterSpacing = `${letterSpacing}px`;
+        }
+
+        const metrics = ctx.measureText(dateText);
+        const textW = Math.max(metrics.width, fontSize * 0.8);
+        const textH = fontSize * 1.25;
+
+        const px = slot.x * w;
+        const py = slot.y * h;
+
+        let boxX = px - textW / 2;
+        if (slot.align === "left") boxX = px;
+        else if (slot.align === "right") boxX = px - textW;
+        const boxY = py - textH / 2;
+
+        // Optional Background Capsule Pill
+        if (slot.bgPillEnabled) {
+          const padX = fontSize * 0.42;
+          const padY = fontSize * 0.22;
+          ctx.save();
+          ctx.globalAlpha = slot.bgPillOpacity / 100;
+          ctx.fillStyle = slot.bgPillColor;
+          roundRectPath(ctx, boxX - padX, boxY - padY, textW + padX * 2, textH + padY * 2, (textH + padY * 2) / 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Shadow
+        if (slot.shadowEnabled) {
+          ctx.shadowColor = slot.shadowColor;
+          ctx.shadowBlur = slot.shadowBlur * scale;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = Math.round(4 * scale);
+        } else {
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+        }
+
+        // Stroke
+        if (slot.strokeEnabled && slot.strokeWidth > 0) {
+          ctx.lineWidth = slot.strokeWidth * scale * 2;
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = slot.strokeColor;
+          ctx.strokeText(dateText, px, py);
+        }
+
+        // Fill text
+        ctx.fillStyle = slot.color;
+        ctx.fillText(dateText, px, py);
+        ctx.restore();
+
+        // Editor Guides (only on interactive canvas)
+        if (showGuides) {
+          lastTextBBox = {
+            x: boxX - fontSize * 0.22,
+            y: boxY - fontSize * 0.14,
+            w: textW + fontSize * 0.44,
+            h: textH + fontSize * 0.28
+          };
+
+          // Safe-Zone Overlay Guide (preview only, never exported)
+          if (state.safeZoneMode && state.safeZoneMode !== "off") {
+            let targetRatio = 1;
+            if (state.safeZoneMode === "4:5") targetRatio = 4 / 5;
+            else if (state.safeZoneMode === "9:16") targetRatio = 9 / 16;
+
+            const canvasRatio = w / h;
+            let gw = w, gh = h;
+            if (canvasRatio > targetRatio) {
+              gw = h * targetRatio;
+            } else {
+              gh = w / targetRatio;
+            }
+            const gx = (w - gw) / 2;
+            const gy = (h - gh) / 2;
+
+            ctx.save();
+            ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+            if (gx > 1) {
+              ctx.fillRect(0, 0, gx, h);
+              ctx.fillRect(gx + gw, 0, gx, h);
+            }
+            if (gy > 1) {
+              ctx.fillRect(gx, 0, gw, gy);
+              ctx.fillRect(gx, gy + gh, gw, gy);
+            }
+            ctx.strokeStyle = "#5EF7A6";
+            ctx.lineWidth = Math.max(2, 2.5 * scale);
+            ctx.setLineDash([12 * scale, 8 * scale]);
+            ctx.strokeRect(gx + 1, gy + 1, gw - 2, gh - 2);
+
+            // Inner 8% safe margin
+            const mx = gw * 0.08;
+            const my = gh * 0.08;
+            ctx.strokeStyle = "rgba(255, 156, 67, 0.65)";
+            ctx.lineWidth = Math.max(1.5, 1.5 * scale);
+            ctx.setLineDash([6 * scale, 6 * scale]);
+            ctx.strokeRect(gx + mx, gy + my, gw - mx * 2, gh - my * 2);
+
+            ctx.fillStyle = "#5EF7A6";
+            ctx.font = `700 ${Math.round(24 * scale)}px "Inter", sans-serif`;
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+            ctx.setLineDash([]);
+            ctx.fillText(`SAFE ${state.safeZoneMode}`, gx + 14 * scale, gy + 12 * scale);
+            ctx.restore();
+          }
+
+          // Bounding box highlight (amber when locked, mint when unlocked)
+          ctx.save();
+          ctx.strokeStyle = slot.locked
+            ? "rgba(255, 156, 67, 0.78)"
+            : (dragState.active ? "#5EF7A6" : "rgba(94, 247, 166, 0.55)");
+          ctx.lineWidth = Math.max(2, 2.5 * scale);
+          ctx.setLineDash(slot.locked ? [] : [Math.round(10 * scale), Math.round(7 * scale)]);
+          roundRectPath(ctx, lastTextBBox.x, lastTextBBox.y, lastTextBBox.w, lastTextBBox.h, 12 * scale);
+          ctx.stroke();
+
+          // Snap center guides when dragging near 50%
+          if (dragState.snapX) {
+            ctx.strokeStyle = "#5EF7A6";
+            ctx.lineWidth = Math.max(2, 2 * scale);
+            ctx.setLineDash([8 * scale, 6 * scale]);
+            ctx.beginPath();
+            ctx.moveTo(w / 2, 0);
+            ctx.lineTo(w / 2, h);
+            ctx.stroke();
+          }
+          if (dragState.snapY) {
+            ctx.strokeStyle = "#5EF7A6";
+            ctx.lineWidth = Math.max(2, 2 * scale);
+            ctx.setLineDash([8 * scale, 6 * scale]);
+            ctx.beginPath();
+            ctx.moveTo(0, h / 2);
+            ctx.lineTo(w, h / 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      /* =====================================================================
+       * UI RENDERING
+       * ===================================================================== */
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[m]));
+      }
+
+      function renderSlotList() {
+        const container = document.getElementById("slotListContainer");
+        container.innerHTML = "";
+
+        const groups = [
+          { title: "ชุดที่ 1 · ภาพ 1–4 วันนี้ / 5 พรุ่งนี้", indices: [0, 1, 2, 3, 4] },
+          { title: "ชุดที่ 2 · ภาพ 6–9 วันนี้ / 10 พรุ่งนี้", indices: [5, 6, 7, 8, 9] }
+        ];
+
+        for (const group of groups) {
+          const section = document.createElement("div");
+          section.className = "flex flex-col gap-1.5";
+          section.innerHTML = `<div class="text-[10px] font-semibold uppercase tracking-wider text-white/45 px-1">${group.title}</div>`;
+
+          for (const idx of group.indices) {
+            const slot = state.slots[idx];
+            const isActive = idx === state.activeIndex;
+            const isTomorrow = slot.dayOffset === 1;
+            const resolvedDate = formatThaiDateByOffset(slot.dayOffset, state.dateFormat, state.prefix, state.suffix);
+
+            const card = document.createElement("div");
+            card.className = `slot-card rounded-2xl p-2 flex items-center gap-2.5 cursor-pointer ${isActive ? "active" : ""}`;
+            card.setAttribute("draggable", "true");
+            card.innerHTML = `
+              <input type="checkbox" data-slot-check="${idx}" ${slot.selected ? "checked" : ""} class="slot-checkbox" title="เลือกภาพนี้สำหรับดาวน์โหลด ZIP" />
+              <div class="w-11 h-11 rounded-xl overflow-hidden bg-black/50 border border-white/10 shrink-0 flex items-center justify-center relative">
+                ${slot.imageDataUrl
+                  ? `<img src="${slot.imageDataUrl}" alt="ภาพที่ ${slot.id}" class="w-full h-full object-cover" />`
+                  : `<span class="text-xs font-bold text-white/40">${String(slot.id).padStart(2, "0")}</span>`}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-xs font-semibold text-white flex items-center gap-1">ภาพที่ ${slot.id}${slot.locked ? ' <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FF9C43" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' : ''}</span>
+                  <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                    isTomorrow
+                      ? "bg-[#FF9C43]/15 text-[#FF9C43] border border-[#FF9C43]/35"
+                      : "bg-[#5EF7A6]/15 text-[#5EF7A6] border border-[#5EF7A6]/35"
+                  }">${isTomorrow ? "พรุ่งนี้" : "วันนี้"}</span>
+                </div>
+                <div class="text-[11px] text-white/60 truncate mt-0.5">${escapeHtml(resolvedDate)}</div>
+              </div>
+            `;
+
+            card.setAttribute("data-slot-card", String(idx));
+            const chk = card.querySelector(`[data-slot-check="${idx}"]`);
+            chk.addEventListener("click", (e) => e.stopPropagation());
+            chk.addEventListener("change", () => {
+              slot.selected = chk.checked;
+              chk.classList.remove("pop-once");
+              void chk.offsetWidth;
+              chk.classList.add("pop-once");
+              chk.addEventListener("animationend", () => chk.classList.remove("pop-once"), { once: true });
+              updateCounts();
+              scheduleSave();
+            });
+
+            card.addEventListener("dragstart", (e) => {
+              e.dataTransfer.setData("text/plain", String(idx));
+              e.dataTransfer.effectAllowed = "move";
+              card.classList.add("dragging");
+            });
+            card.addEventListener("dragend", () => {
+              card.classList.remove("dragging");
+              container.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+            });
+            card.addEventListener("dragover", (e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              card.classList.add("drag-over");
+            });
+            card.addEventListener("dragleave", () => {
+              card.classList.remove("drag-over");
+            });
+            card.addEventListener("drop", async (e) => {
+              e.preventDefault();
+              card.classList.remove("drag-over");
+              const fromIdx = parseInt(e.dataTransfer.getData("text/plain"), 10);
+              if (Number.isNaN(fromIdx) || fromIdx === idx) return;
+              const fromSlot = state.slots[fromIdx];
+              const toSlot = state.slots[idx];
+              // Swap images between slots while keeping slot IDs (1-10) & date rules fixed
+              const tmp = {
+                imageDataUrl: fromSlot.imageDataUrl,
+                imageName: fromSlot.imageName,
+                naturalWidth: fromSlot.naturalWidth,
+                naturalHeight: fromSlot.naturalHeight
+              };
+              fromSlot.imageDataUrl = toSlot.imageDataUrl;
+              fromSlot.imageName = toSlot.imageName;
+              fromSlot.naturalWidth = toSlot.naturalWidth;
+              fromSlot.naturalHeight = toSlot.naturalHeight;
+              toSlot.imageDataUrl = tmp.imageDataUrl;
+              toSlot.imageName = tmp.imageName;
+              toSlot.naturalWidth = tmp.naturalWidth;
+              toSlot.naturalHeight = tmp.naturalHeight;
+              imageCache.delete(fromSlot.id);
+              imageCache.delete(toSlot.id);
+              await Promise.all([loadImageToCache(fromSlot), loadImageToCache(toSlot)]);
+              state.activeIndex = idx;
+              renderAll();
+              scheduleSave();
+              showToast(`สลับรูปภาพที่ ${fromIdx + 1} กับภาพที่ ${idx + 1} เรียบร้อย`, "success");
+            });
+
+            card.addEventListener("click", () => {
+              if (state.activeIndex === idx) return;
+              state.activeIndex = idx;
+              container.querySelectorAll("[data-slot-card]").forEach((el) => {
+                el.classList.toggle("active", Number(el.getAttribute("data-slot-card")) === idx);
+              });
+              syncInspectorFromActiveSlot();
+              renderEditorCanvas();
+              scheduleSave();
+            });
+
+            section.appendChild(card);
+          }
+
+          container.appendChild(section);
+        }
+
+        updateCounts();
+      }
+
+      function updateCounts() {
+        const selectedCount = state.slots.filter((s) => s.selected).length;
+        const uploadedCount = state.slots.filter((s) => !!s.imageDataUrl).length;
+        document.getElementById("selectedCountBadge").textContent = `${selectedCount}/10`;
+        document.getElementById("exportSelectedSummary").textContent = `${selectedCount} หน้า`;
+        document.getElementById("uploadedCountText").textContent = `${uploadedCount}/10 รูป`;
+      }
+
+      function syncInspectorFromActiveSlot() {
+        const slot = state.slots[state.activeIndex];
+        const isTomorrow = slot.dayOffset === 1;
+
+        document.getElementById("activeSlotBadge").textContent = `ภาพที่ ${slot.id}`;
+        const roleBadge = document.getElementById("activeDateRoleBadge");
+        roleBadge.textContent = isTomorrow ? "วันถัดไป (+1 วัน)" : "วัน ณ ปัจจุบัน";
+        roleBadge.className = isTomorrow
+          ? "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#FF9C43]/15 text-[#FF9C43] border border-[#FF9C43]/35"
+          : "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#5EF7A6]/15 text-[#5EF7A6] border border-[#5EF7A6]/35";
+
+        document.getElementById("activeResolvedDate").textContent = formatThaiDateByOffset(slot.dayOffset, state.dateFormat, state.prefix, state.suffix);
+        document.getElementById("coordReadout").textContent = `X: ${Math.round(slot.x * 100)}% · Y: ${Math.round(slot.y * 100)}%`;
+
+        const lockBtn = document.getElementById("btnLockPos");
+        const lockLabel = document.getElementById("lockPosLabel");
+        const lockSvg = document.getElementById("lockIconSvg");
+        if (lockBtn && lockLabel && lockSvg) {
+          lockBtn.classList.toggle("btn-lock-active", !!slot.locked);
+          lockLabel.textContent = slot.locked ? "ล็อคอยู่" : "ปลดล็อค";
+          lockSvg.innerHTML = slot.locked
+            ? '<rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />'
+            : '<rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" />';
+        }
+        const szBtn = document.getElementById("btnSafeZone");
+        const szLabel = document.getElementById("safeZoneLabel");
+        if (szBtn && szLabel) {
+          const on = state.safeZoneMode && state.safeZoneMode !== "off";
+          szBtn.classList.toggle("btn-safezone-active", on);
+          szLabel.textContent = on ? `กรอบ: ${state.safeZoneMode}` : "กรอบ: ปิด";
+        }
+
+        document.getElementById("fontFamilySelect").value = slot.fontFamily;
+        document.getElementById("fontSizeSlider").value = slot.fontSize;
+        document.getElementById("fontSizeVal").textContent = `${slot.fontSize} px`;
+        document.getElementById("fontWeightSelect").value = slot.fontWeight;
+        document.getElementById("letterSpacingSlider").value = slot.letterSpacing;
+        document.getElementById("letterSpacingVal").textContent = `${slot.letterSpacing} px`;
+        document.getElementById("textColorPicker").value = slot.color;
+        document.querySelectorAll(".swatch-btn").forEach((sw) => {
+          const match = (sw.getAttribute("data-color") || "").toLowerCase() === (slot.color || "").toLowerCase();
+          sw.classList.toggle("active", match);
+        });
+        syncAllCustomSelects();
+
+        document.querySelectorAll(".align-btn").forEach((btn) => {
+          const active = btn.getAttribute("data-align") === slot.align;
+          btn.className = active
+            ? "align-btn py-1 rounded-lg text-[11px] cursor-pointer bg-white/15 text-white font-semibold"
+            : "align-btn py-1 rounded-lg text-[11px] cursor-pointer text-white/60 hover:text-white";
+        });
+
+        document.getElementById("shadowToggle").checked = slot.shadowEnabled;
+        document.getElementById("shadowBlurSlider").value = slot.shadowBlur;
+        document.getElementById("shadowColorPicker").value = slot.shadowColor;
+        toggleControlGroup("shadowControls", slot.shadowEnabled);
+
+        document.getElementById("strokeToggle").checked = slot.strokeEnabled;
+        document.getElementById("strokeWidthSlider").value = slot.strokeWidth;
+        document.getElementById("strokeColorPicker").value = slot.strokeColor;
+        toggleControlGroup("strokeControls", slot.strokeEnabled);
+
+        document.getElementById("bgPillToggle").checked = slot.bgPillEnabled;
+        document.getElementById("bgPillOpacitySlider").value = slot.bgPillOpacity;
+        document.getElementById("bgPillColorPicker").value = slot.bgPillColor;
+        toggleControlGroup("bgPillControls", slot.bgPillEnabled);
+
+        document.getElementById("dateFormatSelect").value = state.dateFormat;
+        document.getElementById("customPatternWrap").classList.toggle("hidden", state.dateFormat !== "custom");
+        document.getElementById("customDatePattern").value = state.customPattern;
+        document.getElementById("prefixInput").value = state.prefix;
+        document.getElementById("suffixInput").value = state.suffix;
+
+        document.getElementById("exportFormatSelect").value = state.exportFormat;
+        document.getElementById("jpgQualitySlider").value = Math.round(state.jpgQuality * 100);
+        document.getElementById("jpgQualityVal").textContent = Math.round(state.jpgQuality * 100);
+        toggleControlGroup("jpgQualityWrap", state.exportFormat === "image/jpeg");
+        document.getElementById("zipNamePrefix").value = state.zipNamePrefix;
+
+        document.getElementById("testModeBadge").classList.toggle("hidden", !state.simulateNextDay);
+        document.getElementById("simulateBtnLabel").textContent = state.simulateNextDay
+          ? "ออกจากโหมดจำลอง (กลับเวลาจริง)"
+          : "ทดสอบจำลองวันหลังเที่ยงคืน (+1 วัน)";
+      }
+
+      function toggleControlGroup(id, enabled) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle("opacity-45", !enabled);
+        el.classList.toggle("pointer-events-none", !enabled);
+      }
+
+      function renderEditorCanvas() {
+        const canvas = document.getElementById("editorCanvas");
+        const slot = state.slots[state.activeIndex];
+        drawSlotOnCanvas(canvas, slot, { showGuides: true });
+      }
+
+      function renderAll() {
+        renderSlotList();
+        syncInspectorFromActiveSlot();
+        renderEditorCanvas();
+      }
+
+      /* =====================================================================
+       * TOAST NOTIFICATION
+       * ===================================================================== */
+      function showToast(message, type = "success") {
+        const container = document.getElementById("toastContainer");
+        const el = document.createElement("div");
+        const borderColor = type === "success" ? "border-[#5EF7A6]/50" : type === "warn" ? "border-[#FF9C43]/50" : "border-white/20";
+        const dotColor = type === "success" ? "bg-[#5EF7A6]" : type === "warn" ? "bg-[#FF9C43]" : "bg-white/70";
+        el.className = `toast-enter glass-panel rounded-2xl px-3.5 py-2.5 border ${borderColor} text-xs text-white flex items-center gap-2.5 pointer-events-auto`;
+        el.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span><span class="leading-snug">${escapeHtml(message)}</span>`;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.transition = "opacity 0.25s ease, transform 0.25s ease";
+          el.style.opacity = "0";
+          el.style.transform = "translateY(8px)";
+          setTimeout(() => el.remove(), 260);
+        }, 3200);
+      }
+
+      /* =====================================================================
+       * FILE UPLOAD HANDLERS (Single, Bulk, Drag-and-Drop, Font)
+       * ===================================================================== */
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function assignImageToSlot(index, file) {
+        if (!file || !file.type.startsWith("image/")) return;
+        const dataUrl = await readFileAsDataUrl(file);
+        const slot = state.slots[index];
+        slot.imageDataUrl = dataUrl;
+        slot.imageName = file.name;
+        await loadImageToCache(slot);
+      }
+
+      async function handleBulkUpload(files) {
+        const imageFiles = Array.from(files).filter((f) => f.type.startsWith("image/")).slice(0, SLOT_COUNT);
+        if (!imageFiles.length) {
+          showToast("กรุณาเลือกไฟล์รูปภาพ (PNG, JPG, WebP)", "warn");
+          return;
+        }
+        // Sort naturally by filename (e.g. 1.png, 2.png ... 10.png)
+        imageFiles.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+        for (let i = 0; i < imageFiles.length; i++) {
+          await assignImageToSlot(i, imageFiles[i]);
+        }
+        renderAll();
+        scheduleSave();
+        showToast(`อัปโหลดและบันทึกรูปภาพ ${imageFiles.length} หน้าเรียบร้อย`, "success");
+      }
+
+      /* =====================================================================
+       * EXPORT ENGINE (Single, Individual, ZIP via JSZip)
+       * ===================================================================== */
+      async function renderSlotToBlob(slot) {
+        await loadImageToCache(slot);
+        const off = document.createElement("canvas");
+        drawSlotOnCanvas(off, slot, { showGuides: false });
+        const mime = state.exportFormat;
+        const quality = mime === "image/jpeg" ? state.jpgQuality : undefined;
+        return await new Promise((resolve) => off.toBlob(resolve, mime, quality));
+      }
+
+      function buildOutputFilename(slot, usedNames = null) {
+        const ext = state.exportFormat === "image/jpeg" ? "jpg" : "png";
+        let baseName = String(slot.id);
+        if (slot.imageName && slot.imageName.trim()) {
+          const stripped = slot.imageName.replace(/\.[^/.]+$/, "").trim();
+          const cleaned = stripped.replace(/[\\/:*?"<>|]+/g, "_").trim();
+          if (cleaned) baseName = cleaned;
+        }
+        let candidate = `${baseName}.${ext}`;
+        if (usedNames) {
+          let counter = 2;
+          while (usedNames.has(candidate.toLowerCase())) {
+            candidate = `${baseName}_${counter}.${ext}`;
+            counter += 1;
+          }
+          usedNames.add(candidate.toLowerCase());
+        }
+        return candidate;
+      }
+
+      function triggerBlobDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      async function exportSelectedAsZip(autoTriggered = false) {
+        const selectedSlots = state.slots.filter((s) => s.selected);
+        if (selectedSlots.length === 0) {
+          showToast("กรุณาเลือกอย่างน้อย 1 ภาพก่อนดาวน์โหลด", "warn");
+          return;
+        }
+
+        const progWrap = document.getElementById("exportProgressWrap");
+        const progLabel = document.getElementById("exportProgressLabel");
+        const progPct = document.getElementById("exportProgressPct");
+        const progBar = document.getElementById("exportProgressBar");
+
+        progWrap.classList.remove("hidden");
+        progBar.style.width = "0%";
+        progPct.textContent = "0%";
+
+        try {
+          if (typeof JSZip === "undefined") {
+            showToast("ไม่พบ JSZip กำลังดาวน์โหลดแยกทีละไฟล์แทน", "warn");
+            await exportSelectedIndividual();
+            return;
+          }
+
+          const zip = new JSZip();
+          const usedZipNames = new Set();
+          for (let i = 0; i < selectedSlots.length; i++) {
+            const slot = selectedSlots[i];
+            progLabel.textContent = `กำลังสร้างภาพที่ ${slot.id} (${i + 1}/${selectedSlots.length})`;
+            const blob = await renderSlotToBlob(slot);
+            if (blob) {
+              zip.file(buildOutputFilename(slot, usedZipNames), blob);
+            }
+            const pct = Math.round(((i + 1) / selectedSlots.length) * 85);
+            progBar.style.width = `${pct}%`;
+            progPct.textContent = `${pct}%`;
+          }
+
+          progLabel.textContent = "กำลังบีบอัดไฟล์ ZIP...";
+          const zipBlob = await zip.generateAsync({ type: "blob" });
+          progBar.style.width = "100%";
+          progPct.textContent = "100%";
+
+          const dateStamp = getBangkokDateKey(state.simulateNextDay ? 1 : 0);
+          const safePrefix = (state.zipNamePrefix || "AutoDate_Artwork").replace(/[^a-zA-Z0-9ก-๙_-]+/g, "_");
+          triggerBlobDownload(zipBlob, `${safePrefix}_${dateStamp}.zip`);
+
+          showToast(
+            autoTriggered
+              ? `ข้ามเที่ยงคืนแล้ว! อัปเดตและดาวน์โหลด ZIP (${selectedSlots.length} ภาพ) อัตโนมัติ`
+              : `ดาวน์โหลดไฟล์ ZIP สำเร็จ (${selectedSlots.length} ภาพ)`,
+            "success"
+          );
+        } catch (err) {
+          console.error("ZIP Export failed:", err);
+          showToast("สร้างไฟล์ ZIP ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", "warn");
+        } finally {
+          setTimeout(() => progWrap.classList.add("hidden"), 1500);
+        }
+      }
+
+      async function exportSelectedIndividual() {
+        const selectedSlots = state.slots.filter((s) => s.selected);
+        if (selectedSlots.length === 0) {
+          showToast("กรุณาเลือกอย่างน้อย 1 ภาพก่อนดาวน์โหลด", "warn");
+          return;
+        }
+        const usedNames = new Set();
+        for (let i = 0; i < selectedSlots.length; i++) {
+          const slot = selectedSlots[i];
+          const blob = await renderSlotToBlob(slot);
+          if (blob) {
+            triggerBlobDownload(blob, buildOutputFilename(slot, usedNames));
+          }
+          await new Promise((r) => setTimeout(r, 180));
+        }
+        showToast(`ดาวน์โหลดแยกไฟล์ครบ ${selectedSlots.length} ภาพแล้ว`, "success");
+      }
+
+      /* =====================================================================
+       * CANVAS INTERACTION (Drag-to-position + Snap Guides + Touch + Keyboard)
+       * ===================================================================== */
+      function getCanvasPointerPos(e) {
+        const canvas = document.getElementById("editorCanvas");
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY,
+          w: canvas.width,
+          h: canvas.height
+        };
+      }
+
+      function bindCanvasEvents() {
+        const canvas = document.getElementById("editorCanvas");
+
+        const onStart = (e) => {
+          const slot = state.slots[state.activeIndex];
+          if (slot.locked) {
+            showToast("ตำแหน่งหน้านี้ถูกล็อคอยู่ (กดปุ่ม 'ล็อคอยู่' เพื่อปลดล็อค)", "warn");
+            return;
+          }
+          const pos = getCanvasPointerPos(e);
+          // Allow dragging anywhere on the canvas to make positioning effortless like Canva
+          const hitPad = pos.w * 0.04;
+          const insideBBox =
+            pos.x >= lastTextBBox.x - hitPad &&
+            pos.x <= lastTextBBox.x + lastTextBBox.w + hitPad &&
+            pos.y >= lastTextBBox.y - hitPad &&
+            pos.y <= lastTextBBox.y + lastTextBBox.h + hitPad;
+
+          dragState.active = true;
+          if (insideBBox) {
+            dragState.offsetX = pos.x - slot.x * pos.w;
+            dragState.offsetY = pos.y - slot.y * pos.h;
+          } else {
+            dragState.offsetX = 0;
+            dragState.offsetY = 0;
+            slot.x = clamp(pos.x / pos.w, 0.02, 0.98);
+            slot.y = clamp(pos.y / pos.h, 0.02, 0.98);
+          }
+          renderEditorCanvas();
+          if (e.cancelable) e.preventDefault();
+        };
+
+        const onMove = (e) => {
+          if (!dragState.active) return;
+          const pos = getCanvasPointerPos(e);
+          const slot = state.slots[state.activeIndex];
+          let nx = clamp((pos.x - dragState.offsetX) / pos.w, 0.02, 0.98);
+          let ny = clamp((pos.y - dragState.offsetY) / pos.h, 0.02, 0.98);
+
+          // Snap to center lines within 1.8%
+          const snapThresh = 0.018;
+          dragState.snapX = Math.abs(nx - 0.5) < snapThresh;
+          dragState.snapY = Math.abs(ny - 0.5) < snapThresh;
+          if (dragState.snapX) nx = 0.5;
+          if (dragState.snapY) ny = 0.5;
+
+          slot.x = nx;
+          slot.y = ny;
+          document.getElementById("coordReadout").textContent = `X: ${Math.round(slot.x * 100)}% · Y: ${Math.round(slot.y * 100)}%`;
+          renderEditorCanvas();
+          if (e.cancelable) e.preventDefault();
+        };
+
+        const onEnd = () => {
+          if (!dragState.active) return;
+          dragState.active = false;
+          dragState.snapX = false;
+          dragState.snapY = false;
+          renderEditorCanvas();
+          scheduleSave();
+          pushHistory();
+        };
+
+        canvas.addEventListener("mousedown", onStart);
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onEnd);
+
+        canvas.addEventListener("touchstart", onStart, { passive: false });
+        window.addEventListener("touchmove", onMove, { passive: false });
+        window.addEventListener("touchend", onEnd);
+
+        // Keyboard Shortcuts: Undo/Redo (Ctrl+Z / Cmd+Z / Ctrl+Shift+Z / Ctrl+Y) & Arrow Nudge
+        window.addEventListener("keydown", (e) => {
+          const tag = document.activeElement ? document.activeElement.tagName : "";
+          if (["INPUT", "SELECT", "TEXTAREA"].includes(tag)) return;
+          const isMod = e.ctrlKey || e.metaKey;
+          if (isMod && e.key.toLowerCase() === "z") {
+            e.preventDefault();
+            if (e.shiftKey) performRedo();
+            else performUndo();
+            return;
+          }
+          if (isMod && e.key.toLowerCase() === "y") {
+            e.preventDefault();
+            performRedo();
+            return;
+          }
+          const step = e.shiftKey ? 0.05 : 0.005;
+          const slot = state.slots[state.activeIndex];
+          if (slot.locked && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+            return;
+          }
+          let moved = true;
+          if (e.key === "ArrowLeft") slot.x = clamp(slot.x - step, 0.02, 0.98);
+          else if (e.key === "ArrowRight") slot.x = clamp(slot.x + step, 0.02, 0.98);
+          else if (e.key === "ArrowUp") slot.y = clamp(slot.y - step, 0.02, 0.98);
+          else if (e.key === "ArrowDown") slot.y = clamp(slot.y + step, 0.02, 0.98);
+          else moved = false;
+          if (moved) {
+            e.preventDefault();
+            document.getElementById("coordReadout").textContent = `X: ${Math.round(slot.x * 100)}% · Y: ${Math.round(slot.y * 100)}%`;
+            renderEditorCanvas();
+            scheduleSave();
+            pushHistory();
+          }
+        });
+
+        // Drag-and-drop image upload directly onto the stage
+        const dropZone = document.getElementById("canvasDropZone");
+        const dropOverlay = document.getElementById("dropOverlay");
+
+        dropZone.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          dropOverlay.classList.remove("hidden");
+        });
+        dropZone.addEventListener("dragleave", () => {
+          dropOverlay.classList.add("hidden");
+        });
+        dropZone.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          dropOverlay.classList.add("hidden");
+          const files = e.dataTransfer.files;
+          if (!files || !files.length) return;
+          if (files.length === 1) {
+            await assignImageToSlot(state.activeIndex, files[0]);
+            renderAll();
+            scheduleSave();
+            showToast(`ใส่รูปภาพลงในภาพที่ ${state.activeIndex + 1} เรียบร้อย`, "success");
+          } else {
+            await handleBulkUpload(files);
+          }
+        });
+      }
+
+      /* =====================================================================
+       * SMOOTH ACTION EFFECTS: RIPPLE + ANIMATED GLASS DROPDOWNS
+       * ===================================================================== */
+      const customSelectRegistry = new Map();
+
+      function closeAllCustomSelects(exceptWrap = null) {
+        customSelectRegistry.forEach(({ wrap, trigger }) => {
+          if (wrap !== exceptWrap) {
+            wrap.classList.remove("open");
+            trigger.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+
+      function rebuildCustomSelect(selectEl) {
+        const entry = customSelectRegistry.get(selectEl.id);
+        if (!entry) return;
+        const { menu, labelEl } = entry;
+        menu.innerHTML = "";
+        const selectedOpt = selectEl.options[selectEl.selectedIndex] || selectEl.options[0];
+        if (selectedOpt) {
+          labelEl.textContent = selectedOpt.textContent;
+        }
+        Array.from(selectEl.options).forEach((opt) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          const isSelected = opt.value === selectEl.value;
+          item.className = `custom-select-option ${isSelected ? "selected" : ""}`;
+          item.innerHTML = `
+            <span class="truncate">${escapeHtml(opt.textContent)}</span>
+            <svg class="check-ico shrink-0" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          `;
+          item.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (selectEl.value !== opt.value) {
+              selectEl.value = opt.value;
+              selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            rebuildCustomSelect(selectEl);
+            closeAllCustomSelects();
+          });
+          menu.appendChild(item);
+        });
+      }
+
+      function syncAllCustomSelects() {
+        customSelectRegistry.forEach(({ selectEl }) => rebuildCustomSelect(selectEl));
+      }
+
+      function upgradeSelectToCustom(selectEl) {
+        if (!selectEl || customSelectRegistry.has(selectEl.id)) return;
+        const wrap = document.createElement("div");
+        wrap.className = "custom-select-wrap";
+        selectEl.parentNode.insertBefore(wrap, selectEl);
+        wrap.appendChild(selectEl);
+        selectEl.classList.add("custom-select-native");
+
+        const trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = "custom-select-trigger fx-press";
+        trigger.setAttribute("aria-haspopup", "listbox");
+        trigger.setAttribute("aria-expanded", "false");
+        trigger.innerHTML = `
+          <span class="custom-select-label truncate flex-1"></span>
+          <svg class="custom-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        `;
+
+        const menu = document.createElement("div");
+        menu.className = "custom-select-menu";
+        menu.setAttribute("role", "listbox");
+
+        wrap.appendChild(trigger);
+        wrap.appendChild(menu);
+
+        const labelEl = trigger.querySelector(".custom-select-label");
+        customSelectRegistry.set(selectEl.id, { selectEl, wrap, trigger, menu, labelEl });
+        rebuildCustomSelect(selectEl);
+
+        trigger.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const willOpen = !wrap.classList.contains("open");
+          closeAllCustomSelects(wrap);
+          wrap.classList.toggle("open", willOpen);
+          trigger.setAttribute("aria-expanded", String(willOpen));
+        });
+      }
+
+      function spawnRipple(target, clientX, clientY) {
+        const rect = target.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const size = Math.max(rect.width, rect.height) * 0.72;
+        const span = document.createElement("span");
+        span.className = "fx-ripple";
+        span.style.width = `${size}px`;
+        span.style.height = `${size}px`;
+        span.style.left = `${clientX - rect.left - size / 2}px`;
+        span.style.top = `${clientY - rect.top - size / 2}px`;
+        target.appendChild(span);
+        span.addEventListener("animationend", () => span.remove(), { once: true });
+      }
+
+      function initSmoothActionEffects() {
+        // Attach smooth press + ripple to buttons & interactive pills
+        const selector = "button:not(.tab-btn), .preset-chip, .align-btn, label.btn-outline-pill";
+        document.querySelectorAll(selector).forEach((el) => {
+          if (!el.classList.contains("swatch-btn")) {
+            el.classList.add("fx-press");
+          }
+        });
+
+        document.addEventListener("pointerdown", (e) => {
+          if (e.target.closest(".tab-btn")) return;
+          const btn = e.target.closest(".fx-press");
+          if (btn) spawnRipple(btn, e.clientX, e.clientY);
+        }, { passive: true });
+
+        // Upgrade native <select> dropdowns to animated glass menus
+        ["fontFamilySelect", "fontWeightSelect", "dateFormatSelect", "exportFormatSelect"].forEach((id) => {
+          upgradeSelectToCustom(document.getElementById(id));
+        });
+
+        // Close open dropdowns on outside click or Escape
+        document.addEventListener("click", () => closeAllCustomSelects());
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") closeAllCustomSelects();
+        });
+      }
+
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      /* =====================================================================
+       * REAL-TIME THAILAND CLOCK & MIDNIGHT AUTO-UPDATE
+       * ===================================================================== */
+      function notifyMidnightRollover(autoExport) {
+        try {
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification("AutoDate Studio · ถึงเวลา 00:00 น.", {
+              body: autoExport
+                ? "อัปเดตวันที่ทั้ง 10 ภาพและเริ่มดาวน์โหลดไฟล์ ZIP อัตโนมัติแล้ว"
+                : "อัปเดตวันที่ทั้ง 10 ภาพเป็นวันใหม่เรียบร้อยแล้ว"
+            });
+          }
+        } catch (err) {
+          console.warn("Notification skipped:", err);
+        }
+      }
+
+      function startThailandClock() {
+        const tick = () => {
+          const info = getCountdownToMidnightBangkok();
+          document.getElementById("thClockText").textContent = `เวลาไทย ${info.clockText}`;
+          document.getElementById("thDateText").textContent = formatThaiDateByOffset(0, "DD MMM_TH YYYY_TH");
+          document.getElementById("countdownText").textContent = `${info.text}`;
+
+          // Detect midnight rollover (00:00 Thailand time)
+          if (info.dateKey !== state.lastObservedDateKey) {
+            state.lastObservedDateKey = info.dateKey;
+            renderAll();
+            notifyMidnightRollover(state.countdownArmed);
+            if (state.countdownArmed) {
+              exportSelectedAsZip(true);
+            } else {
+              showToast("ถึงเวลา 00:00 น. แล้ว! อัปเดตวันที่ทั้ง 10 ภาพอัตโนมัติ", "success");
+            }
+          }
+        };
+
+        tick();
+
+        // Sync immediately whenever user returns to this tab
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) tick();
+        });
+
+        // Use inline Blob Web Worker so Chrome does not throttle the 00:00 check in background tabs
+        try {
+          if (typeof Worker !== "undefined" && typeof Blob !== "undefined") {
+            const workerCode = "setInterval(function(){ postMessage('tick'); }, 1000);";
+            const blob = new Blob([workerCode], { type: "application/javascript" });
+            const workerUrl = URL.createObjectURL(blob);
+            clockWorker = new Worker(workerUrl);
+            clockWorker.onmessage = tick;
+            clockWorker.onerror = () => {
+              if (!fallbackClockTimer) fallbackClockTimer = setInterval(tick, 1000);
+            };
+          } else {
+            fallbackClockTimer = setInterval(tick, 1000);
+          }
+        } catch (err) {
+          console.warn("Web Worker clock fallback:", err);
+          fallbackClockTimer = setInterval(tick, 1000);
+        }
+      }
+
+      /* =====================================================================
+       * WIRE ALL CONTROLS & EVENTS
+       * ===================================================================== */
+      function bindUIEvents() {
+        // Primary Button 1: จัดการ (อัปเดตทั้ง 10 ภาพทันที)
+        document.getElementById("btnProcessAll").addEventListener("click", () => {
+          state.lastObservedDateKey = getBangkokDateKey(0);
+          renderAll();
+          scheduleSave();
+          const todayStr = formatThaiDateByOffset(0, state.dateFormat, state.prefix, state.suffix);
+          const tomStr = formatThaiDateByOffset(1, state.dateFormat, state.prefix, state.suffix);
+          showToast(`อัปเดตครบ 10 ภาพแล้ว (วันนี้: ${todayStr} · พรุ่งนี้: ${tomStr})`, "success");
+        });
+
+        // Primary Button 2: เค้าน์ดาวน์ รอดาวน์โหลดหลังเที่ยงคืน
+        document.getElementById("btnCountdownArm").addEventListener("click", () => {
+          state.countdownArmed = !state.countdownArmed;
+          const btn = document.getElementById("btnCountdownArm");
+          const label = document.getElementById("countdownStateLabel");
+          const dot = document.getElementById("countdownDot");
+          btn.classList.toggle("btn-countdown-armed", state.countdownArmed);
+          if (state.countdownArmed) {
+            label.textContent = "เปิดรอดาวน์โหลดอัตโนมัติ";
+            label.className = "text-[10px] px-2 py-0.5 rounded-full bg-[#FF9C43]/25 text-[#FFBE82] inline";
+            dot.classList.add("pulse-dot");
+            try {
+              if ("Notification" in window && Notification.permission === "default") {
+                Notification.requestPermission().catch(() => {});
+              }
+            } catch (err) {}
+            showToast("เปิดโหมดรอดาวน์โหลดหลัง 00:00 น. แล้ว (กันหน่วงด้วย Web Worker)", "warn");
+          } else {
+            label.textContent = "รอดาวน์โหลด 00:00";
+            label.className = "text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/75 inline";
+            dot.classList.remove("pulse-dot");
+            showToast("ปิดโหมดรอดาวน์โหลดอัตโนมัติหลังเที่ยงคืนแล้ว", "info");
+          }
+        });
+
+        // Header ZIP CTA
+        document.getElementById("btnHeaderDownloadZip").addEventListener("click", () => exportSelectedAsZip(false));
+        document.getElementById("btnExportZip").addEventListener("click", () => exportSelectedAsZip(false));
+        document.getElementById("btnExportIndividual").addEventListener("click", exportSelectedIndividual);
+
+        // Single & Bulk Uploads
+        document.getElementById("singleImageInput").addEventListener("change", async (e) => {
+          if (e.target.files && e.target.files[0]) {
+            await assignImageToSlot(state.activeIndex, e.target.files[0]);
+            renderAll();
+            scheduleSave();
+            showToast(`บันทึกรูปลงในภาพที่ ${state.activeIndex + 1} แล้ว`, "success");
+          }
+          e.target.value = "";
+        });
+
+        document.getElementById("bulkImageInput").addEventListener("change", async (e) => {
+          if (e.target.files && e.target.files.length) {
+            await handleBulkUpload(e.target.files);
+          }
+          e.target.value = "";
+        });
+
+        document.getElementById("btnRemoveImage").addEventListener("click", () => {
+          const slot = state.slots[state.activeIndex];
+          slot.imageDataUrl = null;
+          slot.imageName = "";
+          slot.naturalWidth = 1080;
+          slot.naturalHeight = 1080;
+          imageCache.delete(slot.id);
+          renderAll();
+          scheduleSave();
+          showToast(`ลบรูปภาพที่ ${slot.id} แล้ว`, "info");
+        });
+
+        // Selection Preset Chips
+        document.querySelectorAll("[data-select-preset]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const mode = btn.getAttribute("data-select-preset");
+            state.slots.forEach((s) => {
+              if (mode === "all") s.selected = true;
+              else if (mode === "none") s.selected = false;
+              else if (mode === "today") s.selected = s.dayOffset === 0;
+              else if (mode === "tomorrow") s.selected = s.dayOffset === 1;
+            });
+            renderSlotList();
+            scheduleSave();
+          });
+        });
+
+        // Safe-Zone Overlay Cycle (off -> 1:1 -> 4:5 -> 9:16)
+        document.getElementById("btnSafeZone").addEventListener("click", () => {
+          const order = ["off", "1:1", "4:5", "9:16"];
+          const nextIdx = (order.indexOf(state.safeZoneMode) + 1) % order.length;
+          state.safeZoneMode = order[nextIdx];
+          syncInspectorFromActiveSlot();
+          renderEditorCanvas();
+        });
+
+        // Lock / Unlock Text Position (X/Y)
+        document.getElementById("btnLockPos").addEventListener("click", () => {
+          const slot = state.slots[state.activeIndex];
+          slot.locked = !slot.locked;
+          renderSlotList();
+          syncInspectorFromActiveSlot();
+          renderEditorCanvas();
+          scheduleSave();
+          pushHistory();
+          showToast(
+            slot.locked ? `ล็อคตำแหน่งข้อความภาพที่ ${slot.id} แล้ว` : `ปลดล็อคตำแหน่งข้อความภาพที่ ${slot.id} แล้ว`,
+            slot.locked ? "warn" : "info"
+          );
+        });
+
+        // Undo / Redo Buttons
+        document.getElementById("btnUndo").addEventListener("click", performUndo);
+        document.getElementById("btnRedo").addEventListener("click", performRedo);
+
+        // Center & Apply-to-All Toolbar
+        document.getElementById("btnCenterX").addEventListener("click", () => {
+          if (state.slots[state.activeIndex].locked) {
+            showToast("ตำแหน่งหน้านี้ถูกล็อคอยู่", "warn");
+            return;
+          }
+          state.slots[state.activeIndex].x = 0.5;
+          syncInspectorFromActiveSlot();
+          renderEditorCanvas();
+          scheduleSave();
+          pushHistory();
+        });
+        document.getElementById("btnCenterY").addEventListener("click", () => {
+          if (state.slots[state.activeIndex].locked) {
+            showToast("ตำแหน่งหน้านี้ถูกล็อคอยู่", "warn");
+            return;
+          }
+          state.slots[state.activeIndex].y = 0.5;
+          syncInspectorFromActiveSlot();
+          renderEditorCanvas();
+          scheduleSave();
+          pushHistory();
+        });
+        document.getElementById("btnApplyLayoutAll").addEventListener("click", () => {
+          const src = state.slots[state.activeIndex];
+          state.slots.forEach((s) => {
+            s.x = src.x;
+            s.y = src.y;
+            s.fontFamily = src.fontFamily;
+            s.fontSize = src.fontSize;
+            s.fontWeight = src.fontWeight;
+            s.letterSpacing = src.letterSpacing;
+            s.align = src.align;
+            s.color = src.color;
+            s.shadowEnabled = src.shadowEnabled;
+            s.shadowBlur = src.shadowBlur;
+            s.shadowColor = src.shadowColor;
+            s.strokeEnabled = src.strokeEnabled;
+            s.strokeWidth = src.strokeWidth;
+            s.strokeColor = src.strokeColor;
+            s.bgPillEnabled = src.bgPillEnabled;
+            s.bgPillColor = src.bgPillColor;
+            s.bgPillOpacity = src.bgPillOpacity;
+          });
+          renderAll();
+          scheduleSave();
+          pushHistory();
+          showToast("คัดลอกตำแหน่ง ฟอนต์ และสไตล์ไปใช้กับทั้ง 10 ภาพเรียบร้อย", "success");
+        });
+
+        document.getElementById("btnDownloadCurrent").addEventListener("click", async () => {
+          const slot = state.slots[state.activeIndex];
+          const blob = await renderSlotToBlob(slot);
+          if (blob) {
+            triggerBlobDownload(blob, buildOutputFilename(slot));
+            showToast(`ดาวน์โหลดภาพที่ ${slot.id} เรียบร้อย`, "success");
+          }
+        });
+
+        // Inspector Tabs with smooth sliding thumb
+        document.querySelectorAll("[data-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const target = btn.getAttribute("data-tab");
+            const tabIdx = Number(btn.getAttribute("data-tab-index")) || 0;
+            const thumb = document.getElementById("tabSliderThumb");
+            if (thumb) {
+              thumb.style.transform = `translate3d(${tabIdx * 100}%, 0, 0)`;
+            }
+            document.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            ["style", "date", "export"].forEach((t) => {
+              const panel = document.getElementById(`tab-${t}`);
+              const isActive = t === target;
+              panel.classList.toggle("hidden", !isActive);
+              if (isActive) {
+                panel.classList.remove("tab-panel-anim");
+                void panel.offsetWidth;
+                panel.classList.add("tab-panel-anim");
+              }
+            });
+          });
+        });
+
+        // Font Upload
+        document.getElementById("fontUploadInput").addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const fontName = file.name.replace(/\.(ttf|otf|woff2?|TTF|OTF|WOFF2?)$/, "").trim() || "CustomFont";
+          const dataUrl = await readFileAsDataUrl(file);
+          const ok = await registerCustomFont(fontName, dataUrl);
+          if (ok) {
+            state.customFonts = state.customFonts.filter((f) => f.name !== fontName);
+            state.customFonts.push({ name: fontName, dataUrl });
+            state.slots[state.activeIndex].fontFamily = fontName;
+            renderFontOptions();
+            renderEditorCanvas();
+            scheduleSave();
+            showToast(`ติดตั้งฟอนต์ "${fontName}" สำเร็จ`, "success");
+          } else {
+            showToast("ไม่สามารถโหลดไฟล์ฟอนต์นี้ได้ ลองใช้ไฟล์ .ttf หรือ .otf", "warn");
+          }
+          e.target.value = "";
+        });
+
+        // Typography Controls
+        document.getElementById("fontFamilySelect").addEventListener("change", (e) => {
+          state.slots[state.activeIndex].fontFamily = e.target.value;
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("fontSizeSlider").addEventListener("input", (e) => {
+          const v = parseInt(e.target.value, 10);
+          state.slots[state.activeIndex].fontSize = v;
+          document.getElementById("fontSizeVal").textContent = `${v} px`;
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("fontSizeSlider").addEventListener("change", () => pushHistory());
+        document.getElementById("fontWeightSelect").addEventListener("change", (e) => {
+          state.slots[state.activeIndex].fontWeight = e.target.value;
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("letterSpacingSlider").addEventListener("input", (e) => {
+          const v = parseInt(e.target.value, 10);
+          state.slots[state.activeIndex].letterSpacing = v;
+          document.getElementById("letterSpacingVal").textContent = `${v} px`;
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("letterSpacingSlider").addEventListener("change", () => pushHistory());
+        document.querySelectorAll(".align-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.slots[state.activeIndex].align = btn.getAttribute("data-align");
+            syncInspectorFromActiveSlot();
+            renderEditorCanvas();
+            scheduleSave();
+          });
+        });
+
+        // Colors & Swatches
+        document.getElementById("textColorPicker").addEventListener("input", (e) => {
+          state.slots[state.activeIndex].color = e.target.value;
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.querySelectorAll(".swatch-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const c = btn.getAttribute("data-color");
+            state.slots[state.activeIndex].color = c;
+            document.getElementById("textColorPicker").value = c;
+            document.querySelectorAll(".swatch-btn").forEach((sw) => sw.classList.toggle("active", sw === btn));
+            renderEditorCanvas();
+            scheduleSave();
+          });
+        });
+
+        // Shadow, Stroke, Capsule Pill
+        document.getElementById("shadowToggle").addEventListener("change", (e) => {
+          state.slots[state.activeIndex].shadowEnabled = e.target.checked;
+          toggleControlGroup("shadowControls", e.target.checked);
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("shadowBlurSlider").addEventListener("input", (e) => {
+          state.slots[state.activeIndex].shadowBlur = parseInt(e.target.value, 10);
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("shadowColorPicker").addEventListener("input", (e) => {
+          state.slots[state.activeIndex].shadowColor = e.target.value;
+          renderEditorCanvas();
+          scheduleSave();
+        });
+
+        document.getElementById("strokeToggle").addEventListener("change", (e) => {
+          state.slots[state.activeIndex].strokeEnabled = e.target.checked;
+          toggleControlGroup("strokeControls", e.target.checked);
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("strokeWidthSlider").addEventListener("input", (e) => {
+          state.slots[state.activeIndex].strokeWidth = parseInt(e.target.value, 10);
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("strokeColorPicker").addEventListener("input", (e) => {
+          state.slots[state.activeIndex].strokeColor = e.target.value;
+          renderEditorCanvas();
+          scheduleSave();
+        });
+
+        document.getElementById("bgPillToggle").addEventListener("change", (e) => {
+          state.slots[state.activeIndex].bgPillEnabled = e.target.checked;
+          toggleControlGroup("bgPillControls", e.target.checked);
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("bgPillOpacitySlider").addEventListener("input", (e) => {
+          state.slots[state.activeIndex].bgPillOpacity = parseInt(e.target.value, 10);
+          renderEditorCanvas();
+          scheduleSave();
+        });
+        document.getElementById("bgPillColorPicker").addEventListener("input", (e) => {
+          state.slots[state.activeIndex].bgPillColor = e.target.value;
+          renderEditorCanvas();
+          scheduleSave();
+        });
+
+        // Date Format Controls
+        document.getElementById("dateFormatSelect").addEventListener("change", (e) => {
+          state.dateFormat = e.target.value;
+          document.getElementById("customPatternWrap").classList.toggle("hidden", state.dateFormat !== "custom");
+          renderAll();
+          scheduleSave();
+        });
+        document.getElementById("customDatePattern").addEventListener("input", (e) => {
+          state.customPattern = e.target.value;
+          renderAll();
+          scheduleSave();
+        });
+        document.getElementById("prefixInput").addEventListener("input", (e) => {
+          state.prefix = e.target.value;
+          renderAll();
+          scheduleSave();
+        });
+        document.getElementById("suffixInput").addEventListener("input", (e) => {
+          state.suffix = e.target.value;
+          renderAll();
+          scheduleSave();
+        });
+
+        // Rule Override & Reset Rules
+        document.getElementById("btnRuleToday").addEventListener("click", () => {
+          state.slots[state.activeIndex].dayOffset = 0;
+          renderAll();
+          scheduleSave();
+          pushHistory();
+        });
+        document.getElementById("btnRuleTomorrow").addEventListener("click", () => {
+          state.slots[state.activeIndex].dayOffset = 1;
+          renderAll();
+          scheduleSave();
+          pushHistory();
+        });
+        document.getElementById("btnResetAllRules").addEventListener("click", () => {
+          state.slots.forEach((s, i) => {
+            s.dayOffset = DEFAULT_OFFSET_BY_INDEX[i];
+          });
+          renderAll();
+          scheduleSave();
+          showToast("รีเซ็ตเป็นกฎมาตรฐาน (1-4, 6-9 วันนี้ / 5, 10 พรุ่งนี้)", "success");
+        });
+
+        // Simulate Midnight Rollover
+        document.getElementById("btnSimulateMidnight").addEventListener("click", () => {
+          state.simulateNextDay = !state.simulateNextDay;
+          renderAll();
+          showToast(
+            state.simulateNextDay
+              ? "เปิดโหมดจำลองวันหลังเที่ยงคืน (+1 วัน) แล้ว"
+              : "กลับสู่วันที่จริงของประเทศไทยแล้ว",
+            state.simulateNextDay ? "warn" : "info"
+          );
+        });
+
+        // Export Controls
+        document.getElementById("exportFormatSelect").addEventListener("change", (e) => {
+          state.exportFormat = e.target.value;
+          toggleControlGroup("jpgQualityWrap", state.exportFormat === "image/jpeg");
+          scheduleSave();
+        });
+        document.getElementById("jpgQualitySlider").addEventListener("input", (e) => {
+          const pct = parseInt(e.target.value, 10);
+          state.jpgQuality = pct / 100;
+          document.getElementById("jpgQualityVal").textContent = pct;
+          scheduleSave();
+        });
+        document.getElementById("zipNamePrefix").addEventListener("input", (e) => {
+          state.zipNamePrefix = e.target.value;
+          scheduleSave();
+        });
+
+        // Backup Export JSON
+        document.getElementById("btnExportJson").addEventListener("click", () => {
+          const includeMedia = document.getElementById("backupIncludeMedia").checked;
+          const payload = {
+            app: "AutoDate Studio",
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            dateFormat: state.dateFormat,
+            customPattern: state.customPattern,
+            prefix: state.prefix,
+            suffix: state.suffix,
+            exportFormat: state.exportFormat,
+            jpgQuality: state.jpgQuality,
+            zipNamePrefix: state.zipNamePrefix,
+            customFonts: includeMedia ? state.customFonts : [],
+            slots: state.slots.map((s) => ({
+              ...s,
+              imageDataUrl: includeMedia ? s.imageDataUrl : null,
+              imageName: includeMedia ? s.imageName : ""
+            }))
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+          const dateStamp = getBangkokDateKey(0);
+          triggerBlobDownload(blob, `AutoDate_Backup_${dateStamp}.json`);
+          showToast(
+            includeMedia
+              ? "สำรองการตั้งค่า รูปภาพ และฟอนต์เป็นไฟล์ JSON เรียบร้อย"
+              : "สำรองเฉพาะการตั้งค่า (ไม่รวมรูปภาพ) เรียบร้อย",
+            "success"
+          );
+        });
+
+        // Backup Import JSON
+        document.getElementById("importJsonInput").addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            const data = JSON.parse(text);
+            if (!data || !Array.isArray(data.slots) || data.slots.length !== SLOT_COUNT) {
+              showToast("ไฟล์ JSON ไม่ถูกต้อง หรือไม่ได้สร้างจาก AutoDate Studio", "warn");
+              return;
+            }
+            if (data.dateFormat) state.dateFormat = data.dateFormat;
+            if (typeof data.customPattern === "string") state.customPattern = data.customPattern;
+            if (typeof data.prefix === "string") state.prefix = data.prefix;
+            if (typeof data.suffix === "string") state.suffix = data.suffix;
+            if (data.exportFormat) state.exportFormat = data.exportFormat;
+            if (typeof data.jpgQuality === "number") state.jpgQuality = data.jpgQuality;
+            if (typeof data.zipNamePrefix === "string") state.zipNamePrefix = data.zipNamePrefix;
+
+            if (Array.isArray(data.customFonts) && data.customFonts.length) {
+              state.customFonts = data.customFonts;
+              for (const cf of state.customFonts) {
+                await registerCustomFont(cf.name, cf.dataUrl);
+              }
+            }
+
+            state.slots = data.slots.map((incoming, i) => {
+              const existing = state.slots[i];
+              const merged = { ...createDefaultSlot(i), ...incoming };
+              if (!incoming.imageDataUrl && existing.imageDataUrl) {
+                merged.imageDataUrl = existing.imageDataUrl;
+                merged.imageName = existing.imageName;
+                merged.naturalWidth = existing.naturalWidth;
+                merged.naturalHeight = existing.naturalHeight;
+              }
+              return merged;
+            });
+
+            await Promise.all(state.slots.map((s) => loadImageToCache(s)));
+            renderFontOptions();
+            renderAll();
+            syncAllCustomSelects();
+            scheduleSave();
+            pushHistory();
+            showToast("นำเข้าการตั้งค่าจากไฟล์ JSON เรียบร้อยแล้ว", "success");
+          } catch (err) {
+            console.error("Import JSON error:", err);
+            showToast("อ่านไฟล์ JSON ไม่สำเร็จ กรุณาตรวจสอบไฟล์อีกครั้ง", "warn");
+          } finally {
+            e.target.value = "";
+          }
+        });
+
+        // Reset All Modal
+        document.getElementById("btnOpenResetModal").addEventListener("click", () => {
+          document.getElementById("resetModal").classList.remove("hidden");
+        });
+        document.getElementById("btnCancelReset").addEventListener("click", () => {
+          document.getElementById("resetModal").classList.add("hidden");
+        });
+        document.getElementById("btnConfirmReset").addEventListener("click", async () => {
+          await clearDB();
+          imageCache.clear();
+          state.slots = Array.from({ length: SLOT_COUNT }, (_, i) => createDefaultSlot(i));
+          state.customFonts = [];
+          state.activeIndex = 0;
+          state.dateFormat = "DD MMM_TH YYYY_TH";
+          state.prefix = "";
+          state.suffix = "";
+          state.simulateNextDay = false;
+          renderFontOptions();
+          renderAll();
+          document.getElementById("resetModal").classList.add("hidden");
+          showToast("ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว", "info");
+        });
+      }
+
+      /* =====================================================================
+       * BOOTSTRAP
+       * ===================================================================== */
+      async function init() {
+        const saved = await loadFromDB();
+        if (saved) {
+          if (Array.isArray(saved.slots) && saved.slots.length === SLOT_COUNT) {
+            state.slots = saved.slots.map((s, i) => ({ ...createDefaultSlot(i), ...s }));
+          }
+          if (saved.dateFormat) state.dateFormat = saved.dateFormat;
+          if (saved.customPattern) state.customPattern = saved.customPattern;
+          if (typeof saved.prefix === "string") state.prefix = saved.prefix;
+          if (typeof saved.suffix === "string") state.suffix = saved.suffix;
+          if (saved.exportFormat) state.exportFormat = saved.exportFormat;
+          if (typeof saved.jpgQuality === "number") state.jpgQuality = saved.jpgQuality;
+          if (saved.zipNamePrefix) state.zipNamePrefix = saved.zipNamePrefix;
+          if (Array.isArray(saved.customFonts)) state.customFonts = saved.customFonts;
+          if (typeof saved.activeIndex === "number") state.activeIndex = clamp(saved.activeIndex, 0, SLOT_COUNT - 1);
+        }
+
+        // Load saved custom fonts
+        for (const cf of state.customFonts) {
+          await registerCustomFont(cf.name, cf.dataUrl);
+        }
+        // Preload cached images
+        await Promise.all(state.slots.map((s) => loadImageToCache(s)));
+
+        initSmoothActionEffects();
+        renderFontOptions();
+        bindCanvasEvents();
+        bindUIEvents();
+        renderAll();
+        syncAllCustomSelects();
+        pushHistory();
+        startThailandClock();
+
+        // Re-render once web fonts finish loading so Canvas text uses exact crisp glyphs
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => renderEditorCanvas());
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
